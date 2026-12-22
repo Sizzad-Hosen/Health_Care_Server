@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, UserRole } from "@prisma/client";
 
 import ApiError from "../../errors/ApiError";
 import httpStatus from "http-status";
@@ -8,28 +8,47 @@ import { IAuthUser } from "../../interface/common";
 import { paginationHelper } from "../../../helpars/paginationHelpers";
 import { IDoctorScheduleFilterRequest } from "./doctorSchedules.interface";
 
+const insertIntoDB = async (
+    user: any,
+    payload: {
+        doctorId?: string;
+        scheduleIds: string[];
+    }
+) => {
+    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
 
-const insertIntoDB = async (user: any, payload: {
-    scheduleIds: string[]
-}) => {
-    const doctorData = await prisma.doctor.findUniqueOrThrow({
-        where: {
-            email: user.email
-        }
-    });
+    if (isAdmin && !payload.doctorId) {
+        throw new ApiError(
+            httpStatus.BAD_REQUEST,
+            "doctorId is required when assigning schedules as an admin!"
+        );
+    }
 
-    const doctorScheduleData = payload.scheduleIds.map(scheduleId => ({
+    const doctorData =
+        isAdmin && payload.doctorId
+            ? await prisma.doctor.findUniqueOrThrow({
+                  where: {
+                      id: payload.doctorId,
+                  },
+              })
+            : await prisma.doctor.findUniqueOrThrow({
+                  where: {
+                      email: user.email,
+                  },
+              });
+
+    const doctorScheduleData = payload.scheduleIds.map((scheduleId) => ({
         doctorId: doctorData.id,
-        scheduleId
-    }))
+        scheduleId,
+    }));
 
     const result = await prisma.doctorSchedules.createMany({
-        data: doctorScheduleData
+        data: doctorScheduleData,
+        skipDuplicates: true,
     });
 
     return result;
 };
-
 
 const getMySchedule = async (
     filters: any,
@@ -38,43 +57,48 @@ const getMySchedule = async (
 ) => {
     const { limit, page, skip } = paginationHelper.calculatePagination(options);
     const { startDate, endDate, ...filterData } = filters;
-    //console.log(filterData)
+    const doctorData = await prisma.doctor.findUniqueOrThrow({
+        where: {
+            email: user?.email,
+        },
+    });
 
-    const andConditions = [];
+    const andConditions: Prisma.DoctorSchedulesWhereInput[] = [
+        {
+            doctorId: doctorData.id,
+        },
+    ];
 
     if (startDate && endDate) {
         andConditions.push({
             AND: [
                 {
                     schedule: {
-                        startDateTime: {
-                            gte: startDate
-                        }
-                    }
+                        startDate: {
+                            gte: new Date(startDate),
+                        },
+                    },
                 },
                 {
                     schedule: {
-                        endDateTime: {
-                            lte: endDate
-                        }
-                    }
-                }
-            ]
-        })
-    };
-
+                        endDate: {
+                            lte: new Date(endDate),
+                        },
+                    },
+                },
+            ],
+        });
+    }
 
     if (Object.keys(filterData).length > 0) {
-
-        if (typeof filterData.isBooked === 'string' && filterData.isBooked === 'true') {
-            filterData.isBooked = true
-        }
-        else if (typeof filterData.isBooked === 'string' && filterData.isBooked === 'false') {
-            filterData.isBooked = false
+        if (typeof filterData.isBooked === "string" && filterData.isBooked === "true") {
+            filterData.isBooked = true;
+        } else if (typeof filterData.isBooked === "string" && filterData.isBooked === "false") {
+            filterData.isBooked = false;
         }
 
         andConditions.push({
-            AND: Object.keys(filterData).map(key => {
+            AND: Object.keys(filterData).map((key) => {
                 return {
                     [key]: {
                         equals: (filterData as any)[key],
@@ -87,20 +111,25 @@ const getMySchedule = async (
     const whereConditions: Prisma.DoctorSchedulesWhereInput =
         andConditions.length > 0 ? { AND: andConditions } : {};
 
-
     const result = await prisma.doctorSchedules.findMany({
         where: whereConditions,
         skip,
         take: limit,
+        include: {
+            doctor: true,
+            schedule: true,
+        },
         orderBy:
             options.sortBy && options.sortOrder
                 ? { [options.sortBy]: options.sortOrder }
                 : {
-
-                }
+                      schedule: {
+                          startDate: "asc",
+                      },
+                  },
     });
     const total = await prisma.doctorSchedules.count({
-        where: whereConditions
+        where: whereConditions,
     });
 
     return {
@@ -113,41 +142,58 @@ const getMySchedule = async (
     };
 };
 
-const deleteFromDB = async (user: IAuthUser, scheduleId: string) => {
+const deleteFromDB = async (user: IAuthUser, scheduleId: string, doctorId?: string) => {
+    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
 
-    const doctorData = await prisma.doctor.findUniqueOrThrow({
-        where: {
-            email: user?.email
-        }
-    });
+    if (isAdmin && !doctorId) {
+        throw new ApiError(
+            httpStatus.BAD_REQUEST,
+            "doctorId is required when deleting a doctor schedule as an admin!"
+        );
+    }
+
+    const doctorData =
+        isAdmin && doctorId
+            ? await prisma.doctor.findUniqueOrThrow({
+                  where: {
+                      id: doctorId,
+                  },
+              })
+            : await prisma.doctor.findUniqueOrThrow({
+                  where: {
+                      email: user?.email,
+                  },
+              });
 
     const isBookedSchedule = await prisma.doctorSchedules.findFirst({
         where: {
             doctorId: doctorData.id,
             scheduleId: scheduleId,
-            isBooked: true
-        }
+            isBooked: true,
+        },
     });
 
     if (isBookedSchedule) {
-        throw new ApiError(httpStatus.BAD_REQUEST, "You can not delete the schedule because of the schedule is already booked!")
+        throw new ApiError(
+            httpStatus.BAD_REQUEST,
+            "You can not delete the schedule because of the schedule is already booked!"
+        );
     }
 
     const result = await prisma.doctorSchedules.delete({
         where: {
             doctorId_scheduleId: {
                 doctorId: doctorData.id,
-                scheduleId: scheduleId
-            }
-        }
-    })
+                scheduleId: scheduleId,
+            },
+        },
+    });
     return result;
-
-}
+};
 
 const getAllFromDB = async (
     filters: IDoctorScheduleFilterRequest,
-    options: IPaginationOptions,
+    options: IPaginationOptions
 ) => {
     const { limit, page, skip } = paginationHelper.calculatePagination(options);
     const { searchTerm, ...filterData } = filters;
@@ -158,24 +204,24 @@ const getAllFromDB = async (
             doctor: {
                 name: {
                     contains: searchTerm,
-                    mode: 'insensitive',
+                    mode: "insensitive",
                 },
             },
         });
     }
 
     if (Object.keys(filterData).length > 0) {
-        if (typeof filterData.isBooked === 'string' && filterData.isBooked === 'true') {
+        if (typeof filterData.isBooked === "string" && filterData.isBooked === "true") {
             filterData.isBooked = true;
-        } else if (typeof filterData.isBooked === 'string' && filterData.isBooked === 'false') {
+        } else if (typeof filterData.isBooked === "string" && filterData.isBooked === "false") {
             filterData.isBooked = false;
         }
         andConditions.push({
             AND: Object.keys(filterData).map((key) => ({
                 [key]: {
-                    equals: (filterData as any)[key]
-                }
-            }))
+                    equals: (filterData as any)[key],
+                },
+            })),
         });
     }
 
@@ -208,11 +254,9 @@ const getAllFromDB = async (
     };
 };
 
-
-
 export const DoctorScheduleService = {
     insertIntoDB,
     getMySchedule,
     deleteFromDB,
-    getAllFromDB
-}
+    getAllFromDB,
+};

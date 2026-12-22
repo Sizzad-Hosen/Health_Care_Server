@@ -16,16 +16,15 @@ router.get(
 
 router.get(
     '/my-prescription',
-    auth(UserRole.PATIENT),
+    auth(UserRole.PATIENT, UserRole.DOCTOR),
     PrescriptionController.patientPrescription
-)
+);
 
 router.post(
     '/',
-    auth(UserRole.DOCTOR),
+    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR),
     validateRequest(PrescriptionValidation.create),
     PrescriptionController.insertIntoDB
-)
-
+);
 
 export const PrescriptionRoutes = router;

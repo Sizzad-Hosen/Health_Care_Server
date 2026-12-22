@@ -288,7 +288,106 @@ Change password request:
 
 Base path: `/user`
 
-User create and profile update endpoints use `multipart/form-data`.
+Backend user create and profile update endpoints use `multipart/form-data`.
+
+Important registration note:
+
+- Frontend registration uses Redux RTK Query directly.
+- There is no separate frontend `/api/auth/register` wrapper in this flow.
+- The register form decides the role from `role: "patient"` or `role: "doctor"`.
+- RTK Query sends `multipart/form-data` directly to this backend:
+  - patient -> `POST /api/v1/user/create-patient`
+  - doctor -> `POST /api/v1/user/create-doctor`
+- After account creation, the form calls the central login mutation, which uses `/api/auth/login` on the frontend and `/api/v1/auth/login` on the backend.
+
+Frontend RTK Query registration API:
+
+```ts
+// health-care-client/src/redux/features/auth/authApi.ts
+createPatient: builder.mutation<unknown, RegisterRequest>({
+  query: (body) => ({
+    url: `${NEXT_PUBLIC_API_BASE_URL}/user/create-patient`,
+    method: "POST",
+    body: createPatientFormData(body),
+  }),
+}),
+
+createDoctor: builder.mutation<unknown, RegisterRequest>({
+  query: (body) => ({
+    url: `${NEXT_PUBLIC_API_BASE_URL}/user/create-doctor`,
+    method: "POST",
+    body: createDoctorFormData(body),
+  }),
+})
+```
+
+Frontend form usage:
+
+```ts
+// health-care-client/src/components/auth/RegisterForm.tsx
+const [createPatient] = useCreatePatientMutation();
+const [createDoctor] = useCreateDoctorMutation();
+const [login] = useLoginMutation();
+
+if (values.role === "doctor") {
+  await createDoctor(values).unwrap();
+} else {
+  await createPatient(values).unwrap();
+}
+
+const result = await login({
+  email: values.email,
+  password: values.password,
+}).unwrap();
+```
+
+Registration request flow:
+
+```text
+RegisterForm
+  -> role patient: useCreatePatientMutation()
+  -> role doctor: useCreateDoctorMutation()
+  -> POST /api/v1/user/create-patient or /api/v1/user/create-doctor with multipart/form-data
+  -> useLoginMutation()
+  -> POST /api/auth/login
+  -> frontend login route calls backend POST /api/v1/auth/login
+  -> redirect to role dashboard
+```
+
+RTK Query patient registration data before converting to multipart:
+
+```json
+{
+  "role": "patient",
+  "name": "Ayesha Rahman",
+  "email": "ayesha@example.com",
+  "password": "123456",
+  "contactNumber": "+8801712345678",
+  "address": "Dhaka, Bangladesh"
+}
+```
+
+RTK Query doctor registration data before converting to multipart:
+
+```json
+{
+  "role": "doctor",
+  "name": "Dr. Karim",
+  "email": "doctor@example.com",
+  "password": "123456",
+  "contactNumber": "+8801712345678",
+  "address": "Dhaka",
+  "registrationNumber": "BMDC-12345",
+  "experience": "8",
+  "gender": "MALE",
+  "appointmentFee": "700",
+  "qualification": "MBBS, FCPS",
+  "currentWorkingPlace": "City Hospital",
+  "designation": "Consultant"
+}
+```
+
+Direct backend registration request format:
 
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
