@@ -135,6 +135,11 @@ const getAllFromDB = async (
                 }
             },
             doctorSchedules: {
+                orderBy: {
+                    schedule: {
+                        startDate: 'asc'
+                    }
+                },
                 include: {
                     schedule: true
                 }
@@ -170,6 +175,11 @@ const getByIdFromDB = async (id: string): Promise<Doctor | null> => {
                 }
             },
             doctorSchedules: {
+                orderBy: {
+                    schedule: {
+                        startDate: 'asc'
+                    }
+                },
                 include: {
                     schedule: true
                 }
@@ -241,6 +251,11 @@ const updateIntoDB = async (id: string, payload: IDoctorUpdate) => {
                 }
             },
             doctorSchedules: {
+                orderBy: {
+                    schedule: {
+                        startDate: 'asc'
+                    }
+                },
                 include: {
                     schedule: true
                 }

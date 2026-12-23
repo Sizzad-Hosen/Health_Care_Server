@@ -24,23 +24,67 @@ const fetchDashboardMetaData = async (user: IAuthUser) => {
 };
 
 const getAdminMetaData = async () => {
-    const appointmentCount = await prisma.appointment.count();
-    const patientCount = await prisma.patient.count();
-    const doctorCount = await prisma.doctor.count();
-    const adminCount = await prisma.admin.count();
-    const paymentCount = await prisma.payment.count();
+    const [
+        appointmentCount,
+        patientCount,
+        doctorCount,
+        adminCount,
+        paymentCount,
+        totalRevenue,
+        paymentStatusGroups,
+        recentPayments,
+        barChartData,
+        pieCharData,
+    ] = await Promise.all([
+        prisma.appointment.count(),
+        prisma.patient.count(),
+        prisma.doctor.count(),
+        prisma.admin.count(),
+        prisma.payment.count(),
+        prisma.payment.aggregate({
+            _sum: { amount: true },
+            where: { status: PaymentStatus.PAID },
+        }),
+        prisma.payment.groupBy({
+            by: ['status'],
+            _count: { id: true },
+            _sum: { amount: true },
+        }),
+        prisma.payment.findMany({
+            take: 10,
+            orderBy: { createdAt: 'desc' },
+            include: {
+                appointment: {
+                    include: {
+                        patient: { select: { id: true, name: true, email: true } },
+                        doctor: { select: { id: true, name: true, email: true, designation: true } },
+                        schedule: true,
+                    },
+                },
+            },
+        }),
+        getBarChartData(),
+        getPieChartData(),
+    ]);
 
-    const totalRevenue = await prisma.payment.aggregate({
-        _sum: { amount: true },
-        where: {
-            status: PaymentStatus.PAID
-        }
-    });
+    const paymentStatusDistribution = paymentStatusGroups.map((g) => ({
+        status: g.status,
+        count: Number(g._count.id),
+        amount: g._sum.amount ?? 0,
+    }));
 
-    const barChartData = await getBarChartData();
-    const pieCharData = await getPieChartData();
-
-    return { appointmentCount, patientCount, doctorCount, adminCount, paymentCount, totalRevenue, barChartData, pieCharData }
+    return {
+        appointmentCount,
+        patientCount,
+        doctorCount,
+        adminCount,
+        paymentCount,
+        totalRevenue,
+        paymentStatusDistribution,
+        recentPayments,
+        barChartData,
+        pieCharData,
+    };
 }
 
 const getDoctorMetaData = async (user: IAuthUser) => {

@@ -22,6 +22,14 @@ const loginUser = catchAsync(async (req, res) => {
     sameSite: "lax",
   });
 
+  // Also expose the access token as a cookie so cookie-based frontends work without a manual header
+  res.cookie("accessToken", result.accessToken, {
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 24 * 60 * 60 * 1000,
+  });
+
   sendResponse(res, {
     success: true,
     statusCode: httpStatus.OK,
