@@ -13,25 +13,25 @@ router.get(
 
 router.get(
     '/:id',
-    // auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR),
+    // auth(UserRole.ADMIN, UserRole.DOCTOR),
     ScheduleController.getByIdFromDB
 );
 
 router.post(
     '/',
-    // auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    // auth(UserRole.ADMIN),
     ScheduleController.inserIntoDB
 );
 
 router.patch(
     '/:id',
-    // auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    // auth(UserRole.ADMIN),
     ScheduleController.updateIntoDB
 );
 
 router.delete(
     '/:id',
-    // auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    // auth(UserRole.ADMIN),
     ScheduleController.deleteFromDB
 );
 

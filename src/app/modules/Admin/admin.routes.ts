@@ -8,17 +8,17 @@ import { fileUploader } from "../../../helpars/fileUploder";
 
 const router = express.Router();
 
-router.get("/", auth(UserRole.SUPER_ADMIN, UserRole.ADMIN), AdminController.getAllAdmins);
-router.get("/:id", auth(UserRole.SUPER_ADMIN, UserRole.ADMIN), AdminController.getAdminById);
+router.get("/", auth(UserRole.ADMIN), AdminController.getAllAdmins);
+router.get("/:id", auth(UserRole.ADMIN), AdminController.getAdminById);
 router.patch(
   "/:id",
-  auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+  auth(UserRole.ADMIN),
   fileUploader.uploadProfileImage,
   fileUploader.attachUploadedProfilePhoto,
   validateRequest(AdminValidationSchema.updateAdminValdation.filterAdmin),
   AdminController.updateAdmin
 );
-router.delete("/soft/:id", auth(UserRole.SUPER_ADMIN, UserRole.ADMIN), AdminController.softDeleteAdmin);
-router.delete("/:id", auth(UserRole.SUPER_ADMIN, UserRole.ADMIN), AdminController.deleteAdmin);
+router.delete("/soft/:id", auth(UserRole.ADMIN), AdminController.softDeleteAdmin);
+router.delete("/:id", auth(UserRole.ADMIN), AdminController.deleteAdmin);
 
 export const AdminRoutes = router;

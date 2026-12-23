@@ -10,7 +10,7 @@ const router = express.Router();
 
 router.get(
     '/',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR, UserRole.PATIENT),
+    auth(UserRole.ADMIN, UserRole.DOCTOR, UserRole.PATIENT),
     DoctorScheduleController.getAllFromDB
 );
 
@@ -22,14 +22,14 @@ router.get(
 
 router.post(
     '/',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR),
+    auth(UserRole.ADMIN, UserRole.DOCTOR),
     validateRequest(DoctorScheduleValidation.create),
     DoctorScheduleController.insertIntoDB
 );
 
 router.delete(
     '/:id',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR),
+    auth(UserRole.ADMIN, UserRole.DOCTOR),
     DoctorScheduleController.deleteFromDB
 );
 

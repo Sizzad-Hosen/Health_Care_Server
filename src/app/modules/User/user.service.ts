@@ -207,7 +207,7 @@ const updateMyProfie = async (user: IAuthUser, req: Request) => {
 
     let profileInfo;
 
-    if (userInfo.role === UserRole.SUPER_ADMIN || userInfo.role === UserRole.ADMIN) {
+    if (userInfo.role === UserRole.ADMIN) {
         profileInfo = await prisma.admin.update({
             where: {
                 email: userInfo.email
@@ -255,14 +255,7 @@ const getMyProfile = async (user: IAuthUser) => {
 
     let profileInfo;
 
-    if (userInfo.role === UserRole.SUPER_ADMIN) {
-        profileInfo = await prisma.admin.findUnique({
-            where: {
-                email: userInfo.email
-            }
-        })
-    }
-    else if (userInfo.role === UserRole.ADMIN) {
+    if (userInfo.role === UserRole.ADMIN) {
         profileInfo = await prisma.admin.findUnique({
             where: {
                 email: userInfo.email

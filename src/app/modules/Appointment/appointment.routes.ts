@@ -16,7 +16,7 @@ const router = express.Router();
  */
 router.get(
     '/',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     AppointmentController.getAllFromDB
 );
 
@@ -35,7 +35,7 @@ router.post(
 
 router.patch(
     '/status/:id',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR),
+    auth(UserRole.ADMIN, UserRole.DOCTOR),
     AppointmentController.changeAppointmentStatus
 );
 

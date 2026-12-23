@@ -2,18 +2,11 @@ import { Admin, UserRole, UserStatus } from "@prisma/client";
 import prisma from "../../../src/shared/prisma";
 import { ADMINS_DATA } from "../data/admins.data";
 
-export async function seedAdmins(
-    defaultAdminPasswordHash: string,
-    superAdminPasswordHash: string
-): Promise<Admin[]> {
-    console.log("2. Seeding Super Admin & Admin accounts...");
+export async function seedAdmins(adminPasswordHash: string): Promise<Admin[]> {
+    console.log("2. Seeding Admin accounts...");
     const admins: Admin[] = [];
 
     for (const item of ADMINS_DATA) {
-        const role = item.role ?? UserRole.ADMIN;
-        const passwordHash =
-            item.password === "superadmin" ? superAdminPasswordHash : defaultAdminPasswordHash;
-
         let admin = await prisma.admin.findUnique({ where: { email: item.email } });
         if (!admin) {
             admin = await prisma.admin.create({
@@ -31,23 +24,26 @@ export async function seedAdmins(
             await prisma.user.create({
                 data: {
                     email: item.email,
-                    password: passwordHash,
-                    role,
+                    password: adminPasswordHash,
+                    role: UserRole.ADMIN,
                     needPasswordChange: false,
                     status: UserStatus.ACTIVE,
                     adminId: admin.id,
                 },
             });
-        } else if (!existingUser.adminId) {
+        } else {
             await prisma.user.update({
                 where: { id: existingUser.id },
-                data: { adminId: admin.id },
+                data: {
+                    role: UserRole.ADMIN,
+                    adminId: existingUser.adminId ?? admin.id,
+                },
             });
         }
 
         admins.push(admin);
     }
 
-    console.log(`   -> ${admins.length} super-admin/admin accounts ready.`);
+    console.log(`   -> ${admins.length} admin accounts ready.`);
     return admins;
 }

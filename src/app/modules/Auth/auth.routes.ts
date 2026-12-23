@@ -23,7 +23,6 @@ router.post(
 );
 
 const allAuthenticatedRoles = [
-  UserRole.SUPER_ADMIN,
   UserRole.ADMIN,
   UserRole.DOCTOR,
   UserRole.PATIENT,

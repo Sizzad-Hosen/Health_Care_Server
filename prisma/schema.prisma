@@ -317,10 +317,9 @@ enum UserStatus {
 }
 
 enum UserRole {
-  SUPER_ADMIN
+  ADMIN
   DOCTOR
   PATIENT
-  ADMIN
 }
 
 enum MaritalStatus {

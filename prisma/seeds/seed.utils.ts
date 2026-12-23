@@ -29,7 +29,7 @@ export async function linkExistingUnlinkedUsers() {
     });
 
     for (const u of unlinkedUsers) {
-        if (u.role === UserRole.ADMIN || u.role === UserRole.SUPER_ADMIN) {
+        if (u.role === UserRole.ADMIN) {
             const admin = await prisma.admin.findUnique({ where: { email: u.email } });
             if (admin) {
                 await prisma.user.update({ where: { id: u.id }, data: { adminId: admin.id } });

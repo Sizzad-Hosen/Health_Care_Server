@@ -10,7 +10,7 @@ const router = express.Router();
 
 router.get(
     '/',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     UserControllers.getAllFromDB
 );
 
@@ -22,7 +22,7 @@ router.get(
 
 router.post(
     "/create-admin",
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     fileUploader.uploadProfileImage,
     (req: Request, res: Response, next: NextFunction) => {
         try {
@@ -36,7 +36,7 @@ router.post(
 
 router.post(
     "/create-doctor",
-    // auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    // auth(UserRole.ADMIN),
     fileUploader.uploadProfileImage,
     (req: Request, res: Response, next: NextFunction) => {
         try {
@@ -63,14 +63,14 @@ router.post(
 
 router.patch(
     '/:id/status',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     validateRequest(userValidation.updateStatus),
     UserControllers.changeProfileStatus
 );
 
 router.patch(
     "/update-my-profile",
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR, UserRole.PATIENT),
+    auth(UserRole.ADMIN, UserRole.DOCTOR, UserRole.PATIENT),
     fileUploader.uploadProfileImage,
     UserControllers.updateMyProfie
 );

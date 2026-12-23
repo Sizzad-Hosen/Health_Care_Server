@@ -20,15 +20,14 @@ const seedDatabase = async () => {
     try {
         await linkExistingUnlinkedUsers();
 
-        const [superAdminHash, adminHash, doctorHash, patientHash] = await Promise.all([
-            bcrypt.hash("superadmin", SALT_ROUNDS),
+        const [adminHash, doctorHash, patientHash] = await Promise.all([
             bcrypt.hash("Admin@1234", SALT_ROUNDS),
             bcrypt.hash("Doctor@1234", SALT_ROUNDS),
             bcrypt.hash("Patient@1234", SALT_ROUNDS),
         ]);
 
         const specialtyMap = await seedSpecialties();
-        await seedAdmins(adminHash, superAdminHash);
+        await seedAdmins(adminHash);
         const doctorByEmail = await seedDoctors(doctorHash, specialtyMap);
         const patientByEmail = await seedPatients(patientHash);
         const { pastSlots, upcomingSlots } = await seedSchedulesAndDoctorSchedules(doctorByEmail);

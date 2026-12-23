@@ -17,26 +17,26 @@ router.post(
 // Admin & Super Admin endpoints for managing contact inquiries
 router.get(
   "/",
-  auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+  auth(UserRole.ADMIN),
   ContactController.getAllFromDB
 );
 
 router.get(
   "/:id",
-  auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+  auth(UserRole.ADMIN),
   ContactController.getByIdFromDB
 );
 
 router.patch(
   "/:id",
-  auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+  auth(UserRole.ADMIN),
   validateRequest(ContactValidation.update),
   ContactController.updateIntoDB
 );
 
 router.delete(
   "/:id",
-  auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+  auth(UserRole.ADMIN),
   ContactController.deleteFromDB
 );
 

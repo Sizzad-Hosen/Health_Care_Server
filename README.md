@@ -246,7 +246,7 @@ Base path: `/auth`
 | POST | `/auth/refreshtoken` | Refresh cookie | Generate new access token |
 | POST | `/auth/forgot-password` | Public | Send password reset email |
 | POST | `/auth/reset-password` | Reset token | Reset password |
-| POST | `/auth/change-password` | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `PATIENT` | Change logged-in user's password |
+| POST | `/auth/change-password` | `ADMIN`, `DOCTOR`, `PATIENT` | Change logged-in user's password |
 
 Login request:
 
@@ -397,7 +397,7 @@ Direct backend registration request format:
 | POST | `/user/create-admin` | Public in current code | Create admin account |
 | POST | `/user/create-doctor` | Public in current code | Create doctor account |
 | POST | `/user/create-patient` | Public | Create patient account |
-| PATCH | `/user/update-my-profile` | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `PATIENT` | Update own profile |
+| PATCH | `/user/update-my-profile` | `ADMIN`, `DOCTOR`, `PATIENT` | Update own profile |
 
 Create patient request:
 
@@ -476,7 +476,7 @@ Base path: `/admin`
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
 | GET | `/admin` | Public in current code | Get admins with filtering and pagination |
-| GET | `/admin/:id` | `SUPER_ADMIN` | Get admin by id |
+| GET | `/admin/:id` | `ADMIN` | Get admin by id |
 | PATCH | `/admin/:id` | Public in current code | Update admin |
 | DELETE | `/admin/:id` | Public in current code | Hard delete admin |
 | DELETE | `/admin/soft/:id` | Public in current code | Soft delete admin |
@@ -505,9 +505,9 @@ Base path: `/doctor`
 | --- | --- | --- | --- |
 | GET | `/doctor` | Public | Get doctors with filtering and pagination |
 | GET | `/doctor/:id` | Public | Get doctor by id |
-| PATCH | `/doctor/:id` | `SUPER_ADMIN`, `ADMIN`, `DOCTOR` | Update doctor |
-| DELETE | `/doctor/:id` | `SUPER_ADMIN`, `ADMIN` | Hard delete doctor |
-| DELETE | `/doctor/soft/:id` | `SUPER_ADMIN`, `ADMIN` | Soft delete doctor |
+| PATCH | `/doctor/:id` | `ADMIN`, `DOCTOR` | Update doctor |
+| DELETE | `/doctor/:id` | `ADMIN` | Hard delete doctor |
+| DELETE | `/doctor/soft/:id` | `ADMIN` | Soft delete doctor |
 
 Filter examples:
 
@@ -600,7 +600,7 @@ Base path: `/specalties`
 | --- | --- | --- | --- |
 | GET | `/specalties` | Public | Get all specialties |
 | POST | `/specalties` | Public in current code | Create specialty |
-| DELETE | `/specalties/:id` | `SUPER_ADMIN`, `ADMIN` | Delete specialty |
+| DELETE | `/specalties/:id` | `ADMIN` | Delete specialty |
 
 Create specialty request:
 
@@ -650,7 +650,7 @@ Base path: `/doctorSchedules`
 
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | `/doctorSchedules` | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `PATIENT` | Get doctor schedules with filtering |
+| GET | `/doctorSchedules` | `ADMIN`, `DOCTOR`, `PATIENT` | Get doctor schedules with filtering |
 | GET | `/doctorSchedules/my-schedule` | `DOCTOR` | Get logged-in doctor's schedules |
 | POST | `/doctorSchedules` | `DOCTOR` | Assign schedules to logged-in doctor |
 | DELETE | `/doctorSchedules/:id` | `DOCTOR` | Remove logged-in doctor's schedule by schedule id |
@@ -679,10 +679,10 @@ Base path: `/appointments`
 
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | `/appointments` | `SUPER_ADMIN`, `ADMIN` | Get all appointments with filtering |
+| GET | `/appointments` | `ADMIN` | Get all appointments with filtering |
 | GET | `/appointments/my-appointment` | `PATIENT`, `DOCTOR` | Get logged-in user's appointments |
 | POST | `/appointments` | `PATIENT` | Book an appointment |
-| PATCH | `/appointments/status/:id` | `SUPER_ADMIN`, `ADMIN`, `DOCTOR` | Change appointment status |
+| PATCH | `/appointments/status/:id` | `ADMIN`, `DOCTOR` | Change appointment status |
 
 Filter examples:
 
@@ -741,7 +741,7 @@ Base path: `/prescriptions`
 
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | `/prescriptions` | `SUPER_ADMIN`, `ADMIN` | Get prescriptions with filtering |
+| GET | `/prescriptions` | `ADMIN` | Get prescriptions with filtering |
 | GET | `/prescriptions/my-prescription` | `PATIENT` | Get logged-in patient's prescriptions |
 | POST | `/prescriptions` | `DOCTOR` | Create prescription |
 
@@ -791,7 +791,7 @@ Base path: `/meta`
 
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | `/meta` | `SUPER_ADMIN`, `ADMIN`, `DOCTOR`, `PATIENT` | Get role-based dashboard metadata |
+| GET | `/meta` | `ADMIN`, `DOCTOR`, `PATIENT` | Get role-based dashboard metadata |
 
 Example:
 
@@ -852,10 +852,10 @@ Base path: `/contact` (also available at `/contacts`)
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
 | POST | `/contact` | Public | Submit a Contact Us inquiry |
-| GET | `/contact` | `SUPER_ADMIN`, `ADMIN` | Get paginated contact inquiries with search & status filter |
-| GET | `/contact/:id` | `SUPER_ADMIN`, `ADMIN` | Get a single contact inquiry by ID |
-| PATCH | `/contact/:id` | `SUPER_ADMIN`, `ADMIN` | Update inquiry status or record admin reply |
-| DELETE | `/contact/:id` | `SUPER_ADMIN`, `ADMIN` | Delete a contact inquiry |
+| GET | `/contact` | `ADMIN` | Get paginated contact inquiries with search & status filter |
+| GET | `/contact/:id` | `ADMIN` | Get a single contact inquiry by ID |
+| PATCH | `/contact/:id` | `ADMIN` | Update inquiry status or record admin reply |
+| DELETE | `/contact/:id` | `ADMIN` | Delete a contact inquiry |
 
 Submit contact inquiry request (`POST /api/v1/contact`):
 

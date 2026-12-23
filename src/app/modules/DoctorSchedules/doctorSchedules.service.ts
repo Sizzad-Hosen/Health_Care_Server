@@ -15,7 +15,7 @@ const insertIntoDB = async (
         scheduleIds: string[];
     }
 ) => {
-    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
+    const isAdmin = user?.role === UserRole.ADMIN;
 
     if (isAdmin && !payload.doctorId) {
         throw new ApiError(
@@ -143,7 +143,7 @@ const getMySchedule = async (
 };
 
 const deleteFromDB = async (user: IAuthUser, scheduleId: string, doctorId?: string) => {
-    const isAdmin = user?.role === UserRole.ADMIN || user?.role === UserRole.SUPER_ADMIN;
+    const isAdmin = user?.role === UserRole.ADMIN;
 
     if (isAdmin && !doctorId) {
         throw new ApiError(
