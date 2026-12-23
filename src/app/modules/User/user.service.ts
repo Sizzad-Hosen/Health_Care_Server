@@ -121,6 +121,71 @@ const createPatient = async (req: Request): Promise<Patient> => {
 };
 
 
+const sanitizeAdminProfileUpdate = (raw: Record<string, any>): Prisma.AdminUpdateInput => {
+    const data: Prisma.AdminUpdateInput = {};
+    if (typeof raw?.name === "string" && raw.name.trim()) data.name = raw.name.trim();
+    if (typeof raw?.contactNumber === "string" && raw.contactNumber.trim()) {
+        data.contactNumber = raw.contactNumber.trim();
+    }
+    if (typeof raw?.profilePhoto === "string" && raw.profilePhoto.trim()) {
+        data.profilePhoto = raw.profilePhoto.trim();
+    }
+    return data;
+};
+
+const sanitizeDoctorProfileUpdate = (raw: Record<string, any>): Prisma.DoctorUpdateInput => {
+    const data: Prisma.DoctorUpdateInput = {};
+    if (typeof raw?.name === "string" && raw.name.trim()) data.name = raw.name.trim();
+    if (typeof raw?.contactNumber === "string" && raw.contactNumber.trim()) {
+        data.contactNumber = raw.contactNumber.trim();
+    }
+    if (typeof raw?.address === "string") data.address = raw.address.trim();
+    if (typeof raw?.registrationNumber === "string" && raw.registrationNumber.trim()) {
+        data.registrationNumber = raw.registrationNumber.trim();
+    }
+    if (raw?.experience !== undefined && raw?.experience !== "") {
+        const exp = Number(raw.experience);
+        if (!Number.isNaN(exp)) data.experience = exp;
+    }
+    if (raw?.gender === "MALE" || raw?.gender === "FEMALE") {
+        data.gender = raw.gender;
+    }
+    const feeRaw = raw?.appointmentFee ?? raw?.apointmentFee;
+    if (feeRaw !== undefined && feeRaw !== "") {
+        const fee = Number(feeRaw);
+        if (!Number.isNaN(fee)) data.appointmentFee = fee;
+    }
+    if (typeof raw?.qualification === "string" && raw.qualification.trim()) {
+        data.qualification = raw.qualification.trim();
+    }
+    if (typeof raw?.currentWorkingPlace === "string" && raw.currentWorkingPlace.trim()) {
+        data.currentWorkingPlace = raw.currentWorkingPlace.trim();
+    }
+    if (typeof raw?.designation === "string" && raw.designation.trim()) {
+        data.designation = raw.designation.trim();
+    }
+    if (typeof raw?.profilePhoto === "string" && raw.profilePhoto.trim()) {
+        data.profilePhoto = raw.profilePhoto.trim();
+    }
+    return data;
+};
+
+const sanitizePatientProfileUpdate = (raw: Record<string, any>): Prisma.PatientUpdateInput => {
+    const data: Prisma.PatientUpdateInput = {};
+    if (typeof raw?.name === "string" && raw.name.trim()) data.name = raw.name.trim();
+    if (typeof raw?.contactNumber === "string" && raw.contactNumber.trim()) {
+        data.contactNumber = raw.contactNumber.trim();
+    }
+    if (typeof raw?.address === "string") data.address = raw.address.trim();
+    if (raw?.gender === "MALE" || raw?.gender === "FEMALE") {
+        data.gender = raw.gender;
+    }
+    if (typeof raw?.profilePhoto === "string" && raw.profilePhoto.trim()) {
+        data.profilePhoto = raw.profilePhoto.trim();
+    }
+    return data;
+};
+
 const updateMyProfie = async (user: IAuthUser, req: Request) => {
     const userInfo = await prisma.user.findUniqueOrThrow({
         where: {
@@ -129,45 +194,42 @@ const updateMyProfie = async (user: IAuthUser, req: Request) => {
         }
     });
 
-    const file = req.file as IFile;
+    const payload: Record<string, any> =
+        req.body && typeof req.body === "object" ? { ...req.body } : {};
+
+    const file = req.file as IFile | undefined;
     if (file) {
-        const uploadToCloudinary = await fileUploader.uploadToCloudinary(file);
-        req.body.profilePhoto = uploadToCloudinary?.secure_url;
+        const uploaded = await fileUploader.uploadToCloudinary(file);
+        if (uploaded?.secure_url) {
+            payload.profilePhoto = uploaded.secure_url;
+        }
     }
 
     let profileInfo;
 
-    if (userInfo.role === UserRole.SUPER_ADMIN) {
+    if (userInfo.role === UserRole.SUPER_ADMIN || userInfo.role === UserRole.ADMIN) {
         profileInfo = await prisma.admin.update({
             where: {
                 email: userInfo.email
             },
-            data: req.body
-        })
-    }
-    else if (userInfo.role === UserRole.ADMIN) {
-        profileInfo = await prisma.admin.update({
-            where: {
-                email: userInfo.email
-            },
-            data: req.body
-        })
+            data: sanitizeAdminProfileUpdate(payload)
+        });
     }
     else if (userInfo.role === UserRole.DOCTOR) {
         profileInfo = await prisma.doctor.update({
             where: {
                 email: userInfo.email
             },
-            data: req.body
-        })
+            data: sanitizeDoctorProfileUpdate(payload)
+        });
     }
     else if (userInfo.role === UserRole.PATIENT) {
         profileInfo = await prisma.patient.update({
             where: {
                 email: userInfo.email
             },
-            data: req.body
-        })
+            data: sanitizePatientProfileUpdate(payload)
+        });
     }
 
     return { ...profileInfo };

@@ -5,6 +5,7 @@ import { UserRole } from '@prisma/client';
 
 import { DoctorValidation } from './doctor.validation';
 import { validateRequest } from '../../middlewares/validateRequest';
+import { fileUploader } from '../../../helpars/fileUploder';
 
 const router = express.Router();
 
@@ -17,6 +18,8 @@ router.get('/:id', DoctorController.getByIdFromDB);
 router.patch(
     '/:id',
     auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR),
+    fileUploader.uploadProfileImage,
+    fileUploader.attachUploadedProfilePhoto,
     validateRequest(DoctorValidation.update),
     DoctorController.updateIntoDB
 );

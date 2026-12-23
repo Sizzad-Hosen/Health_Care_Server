@@ -4,6 +4,7 @@ import { validateRequest } from "../../middlewares/validateRequest";
 import { AdminValidationSchema } from "./admin.validation";
 import auth from "../../middlewares/auth";
 import { UserRole } from "@prisma/client";
+import { fileUploader } from "../../../helpars/fileUploder";
 
 const router = express.Router();
 
@@ -12,6 +13,8 @@ router.get("/:id", auth(UserRole.SUPER_ADMIN, UserRole.ADMIN), AdminController.g
 router.patch(
   "/:id",
   auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+  fileUploader.uploadProfileImage,
+  fileUploader.attachUploadedProfilePhoto,
   validateRequest(AdminValidationSchema.updateAdminValdation.filterAdmin),
   AdminController.updateAdmin
 );

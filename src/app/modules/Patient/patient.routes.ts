@@ -1,5 +1,6 @@
 import express from 'express';
 import { PatientController } from './patient.controller';
+import { fileUploader } from '../../../helpars/fileUploder';
 
 const router = express.Router();
 
@@ -15,6 +16,8 @@ router.get(
 
 router.patch(
     '/:id',
+    fileUploader.uploadProfileImage,
+    fileUploader.attachUploadedProfilePhoto,
     PatientController.updateIntoDB
 );
 

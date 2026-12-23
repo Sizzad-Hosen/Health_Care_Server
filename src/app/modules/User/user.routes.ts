@@ -23,29 +23,41 @@ router.get(
 router.post(
     "/create-admin",
     auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
-    fileUploader.upload.single('file'),
+    fileUploader.uploadProfileImage,
     (req: Request, res: Response, next: NextFunction) => {
-        req.body = userValidation.createAdmin.parse(JSON.parse(req.body.data));
-        return UserControllers.createAdmin(req, res, next);
+        try {
+            req.body = userValidation.createAdmin.parse(req.body);
+            return UserControllers.createAdmin(req, res, next);
+        } catch (err) {
+            return next(err);
+        }
     }
 );
 
 router.post(
     "/create-doctor",
     // auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
-    fileUploader.upload.single('file'),
+    fileUploader.uploadProfileImage,
     (req: Request, res: Response, next: NextFunction) => {
-        req.body = userValidation.createDoctor.parse(JSON.parse(req.body.data));
-        return UserControllers.createDoctor(req, res, next);
+        try {
+            req.body = userValidation.createDoctor.parse(req.body);
+            return UserControllers.createDoctor(req, res, next);
+        } catch (err) {
+            return next(err);
+        }
     }
 );
 
 router.post(
     "/create-patient",
-    fileUploader.upload.single('file'),
+    fileUploader.uploadProfileImage,
     (req: Request, res: Response, next: NextFunction) => {
-        req.body = userValidation.createPatient.parse(JSON.parse(req.body.data));
-        return UserControllers.createPatient(req, res, next);
+        try {
+            req.body = userValidation.createPatient.parse(req.body);
+            return UserControllers.createPatient(req, res, next);
+        } catch (err) {
+            return next(err);
+        }
     }
 );
 
@@ -59,11 +71,8 @@ router.patch(
 router.patch(
     "/update-my-profile",
     auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR, UserRole.PATIENT),
-    fileUploader.upload.single('file'),
-    (req: Request, res: Response, next: NextFunction) => {
-        req.body = JSON.parse(req.body.data);
-        return UserControllers.updateMyProfie(req, res, next);
-    }
+    fileUploader.uploadProfileImage,
+    UserControllers.updateMyProfie
 );
 
 export const userRoutes = router;

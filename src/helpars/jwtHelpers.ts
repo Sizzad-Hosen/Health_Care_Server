@@ -1,27 +1,22 @@
-import jwt, { Secret, JwtPayload } from "jsonwebtoken";
+import jwt, { JwtPayload, Secret, SignOptions } from "jsonwebtoken";
 
-export const generateToken = (payload: any, secret: string, expiresIn: string) => {
+export const generateToken = (
+  payload: Record<string, unknown>,
+  secret: Secret,
+  expiresIn: string
+): string => {
   return jwt.sign(payload, secret, {
-    algorithm: 'HS256',
-    expiresIn,
+    algorithm: "HS256",
+    expiresIn: expiresIn as SignOptions["expiresIn"],
   });
 };
 
-interface IJwtPayload extends JwtPayload {
+export interface IJwtPayload extends JwtPayload {
+  id?: string;
   email: string;
   role: string;
 }
-export const verifyToken = async (token: string, secret: Secret): Promise<IJwtPayload> => {
 
-
-    console.log("VERIFY USING SECRET:", secret);
-    console.log("VERIFY TOKEN:", token);
-
-    const decoded = jwt.verify(token, secret) as IJwtPayload;
-
-    console.log("Decoded Token:", decoded);
-
-    return decoded;
-  
-
+export const verifyToken = (token: string, secret: Secret): IJwtPayload => {
+  return jwt.verify(token, secret) as IJwtPayload;
 };

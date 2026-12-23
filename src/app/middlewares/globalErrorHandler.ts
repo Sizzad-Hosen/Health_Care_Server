@@ -2,6 +2,7 @@
 import { Prisma } from "@prisma/client";
 import { ErrorRequestHandler } from "express";
 import httpStatus from "http-status";
+import multer from "multer";
 import { ZodError } from "zod";
 import ApiError from "../errors/ApiError";
 import config from "../config";
@@ -37,6 +38,13 @@ const globalErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
             path: issue.path.join("."),
             message: issue.message,
         }));
+    }
+    else if (err instanceof multer.MulterError) {
+        statusCode = httpStatus.BAD_REQUEST;
+        message = err.code === "LIMIT_FILE_SIZE"
+            ? "Image file size exceeds the 5 MB limit"
+            : `File upload error: ${err.message}`;
+        error = err.message;
     }
     else if (err instanceof ApiError) {
         statusCode = err.statusCode;
