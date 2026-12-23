@@ -5,6 +5,7 @@ import { linkExistingUnlinkedUsers } from "./seeds/seed.utils";
 import {
     seedAdmins,
     seedAppointmentsPrescriptionsAndReviews,
+    seedContacts,
     seedDoctors,
     seedPatients,
     seedSchedulesAndDoctorSchedules,
@@ -37,6 +38,7 @@ const seedDatabase = async () => {
             pastSlots,
             upcomingSlots
         );
+        await seedContacts();
 
         const perSpecialtyCounts = await prisma.specialties.findMany({
             include: {
@@ -72,6 +74,7 @@ const seedDatabase = async () => {
             reviews: await prisma.review.count(),
             patientHealthData: await prisma.patientHealthData.count(),
             medicalReports: await prisma.medicalReport.count(),
+            contacts: await prisma.contact.count(),
         };
 
         console.log("\n==========================================================");

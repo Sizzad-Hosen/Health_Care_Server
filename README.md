@@ -194,6 +194,8 @@ Registered module routes:
 /api/v1/prescriptions
 /api/v1/reviews
 /api/v1/tasks
+/api/v1/contact
+/api/v1/contacts
 ```
 
 Note: `/specalties` keeps the current spelling to preserve existing API compatibility.
@@ -843,9 +845,50 @@ status: pending, in-progress, completed
 priority: low, medium, high
 ```
 
+### Contact Module
+
+Base path: `/contact` (also available at `/contacts`)
+
+| Method | Endpoint | Auth | Purpose |
+| --- | --- | --- | --- |
+| POST | `/contact` | Public | Submit a Contact Us inquiry |
+| GET | `/contact` | `SUPER_ADMIN`, `ADMIN` | Get paginated contact inquiries with search & status filter |
+| GET | `/contact/:id` | `SUPER_ADMIN`, `ADMIN` | Get a single contact inquiry by ID |
+| PATCH | `/contact/:id` | `SUPER_ADMIN`, `ADMIN` | Update inquiry status or record admin reply |
+| DELETE | `/contact/:id` | `SUPER_ADMIN`, `ADMIN` | Delete a contact inquiry |
+
+Submit contact inquiry request (`POST /api/v1/contact`):
+
+```json
+{
+  "name": "Mahmudul Karim",
+  "email": "mahmudul@example.com",
+  "contactNumber": "+8801715400101",
+  "subject": "Appointment Inquiry",
+  "message": "I need help scheduling an online consultation."
+}
+```
+
+Note: `fullName` is also accepted as an alias for `name`, `phone` / `phoneNumber` are accepted as aliases for `contactNumber`, and `subject` defaults to `"General Inquiry"` if omitted.
+
+Filter examples:
+
+```text
+GET /contact?searchTerm=cardiology&status=PENDING&page=1&limit=10
+```
+
+Admin reply / status update request (`PATCH /api/v1/contact/:id`):
+
+```json
+{
+  "status": "RESOLVED",
+  "adminReply": "We have sent the consultation instructions to your email."
+}
+```
+
 ### Endpoint Coverage Report
 
-This README documents the currently registered API modules from `src/app/modules/routes/index.ts`:
+This README documents the currently registered API modules from `src/app/routes/index.ts`:
 
 - Auth: login, refresh token, forgot password, reset password, change password.
 - User: profile, admin creation, doctor creation, patient registration, profile update.

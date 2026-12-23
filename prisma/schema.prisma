@@ -267,6 +267,32 @@ model Task {
   @@map("tasks")
 }
 
+model Contact {
+  id            String        @id @default(uuid())
+  name          String
+  email         String
+  contactNumber String?
+  subject       String        @default("General Inquiry")
+  message       String
+  status        ContactStatus @default(PENDING)
+  adminReply    String?
+  repliedAt     DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([status])
+  @@index([email])
+  @@index([createdAt])
+  @@map("contacts")
+}
+
+enum ContactStatus {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
 enum AppointmentStatus {
   SCHEDULED
   INPROGRESS

@@ -1,6 +1,7 @@
 import {
     AppointmentStatus,
     BloodGroup,
+    ContactStatus,
     Gender,
     MaritalStatus,
     UserRole,
@@ -72,4 +73,14 @@ export interface AppointmentSeedPlan {
         rating: number;
         comment: string;
     };
+}
+
+export interface ContactSeed {
+    name: string;
+    email: string;
+    contactNumber?: string;
+    subject: string;
+    message: string;
+    status: ContactStatus;
+    adminReply?: string;
 }
