@@ -27,6 +27,14 @@ const envSchema = z
         (value) => !value.includes("USER:PASSWORD"),
         "DATABASE_URL still contains placeholder credentials"
       ),
+    DIRECT_URL: z
+      .string()
+      .trim()
+      .optional()
+      .refine(
+        (value) => !value || !value.includes("USER:PASSWORD"),
+        "DIRECT_URL still contains placeholder credentials"
+      ),
     JWT_SECRET: z.string().trim().min(1, "JWT_SECRET is required"),
     EXPIRE_IN: z.string().trim().default("1h"),
     REFRESH_TOKEN_SECRET: z
@@ -94,6 +102,7 @@ const env = parsedEnv.success
       NODE_ENV: "production" as const,
       PORT: 5000,
       DATABASE_URL: trimOpt(raw.DATABASE_URL) || "",
+      DIRECT_URL: trimOpt(raw.DIRECT_URL),
       JWT_SECRET: trimOpt(raw.JWT_SECRET) || "",
       EXPIRE_IN: trimOpt(raw.EXPIRE_IN) || "1h",
       REFRESH_TOKEN_SECRET:
@@ -147,6 +156,7 @@ export default {
   env: env.NODE_ENV,
   port: env.PORT,
   databaseUrl: env.DATABASE_URL,
+  directUrl: env.DIRECT_URL || env.DATABASE_URL,
   frontendUrl: derivedFrontendOrigin,
   backendUrl: derivedBackendOrigin,
   configWarnings,

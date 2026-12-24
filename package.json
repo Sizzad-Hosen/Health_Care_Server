@@ -9,6 +9,7 @@
     "test": "node --test -r ts-node/register \"src/**/*.test.ts\"",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "seed": "ts-node --transpile-only prisma/seed.ts",
+    "migrate:deploy": "prisma migrate deploy",
     "postinstall": "prisma generate"
   },
   "prisma": {
@@ -24,6 +25,7 @@
     "@types/express": "^5.0.5",
     "@types/node": "^24.10.0",
     "@types/supertest": "^7.2.0",
+    "@types/ws": "^8.18.2",
     "prisma": "^6.19.0",
     "supertest": "^7.2.2",
     "ts-node": "^10.9.2",
@@ -31,6 +33,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@prisma/adapter-neon": "^6.19.3",
     "@prisma/client": "^6.19.0",
     "@types/multer": "^2.0.0",
     "@types/nodemailer": "^7.0.3",
@@ -50,6 +53,7 @@
     "nodemailer": "^7.0.10",
     "sslcommerz-lts": "^1.2.0",
     "uuid": "^13.0.0",
+    "ws": "^8.23.4",
     "zod": "^4.1.13"
   }
 }
