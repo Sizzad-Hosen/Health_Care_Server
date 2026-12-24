@@ -1,4 +1,5 @@
 import multer from "multer";
+import os from "os";
 import path from "path";
 import fs from "fs";
 import { NextFunction, Request, Response } from "express";
@@ -14,8 +15,25 @@ cloudinary.config({
   api_secret: config.cloudinary_api_secret?.trim(),
 });
 
-const uploadDir = path.join(process.cwd(), "uploads");
-fs.mkdirSync(uploadDir, { recursive: true });
+const resolveUploadDir = (): string => {
+  const isServerless = Boolean(
+    process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+  );
+  const preferred = isServerless
+    ? path.join(os.tmpdir(), "uploads")
+    : path.join(process.cwd(), "uploads");
+
+  try {
+    fs.mkdirSync(preferred, { recursive: true });
+    return preferred;
+  } catch {
+    const fallback = path.join(os.tmpdir(), "uploads");
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+};
+
+const uploadDir = resolveUploadDir();
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
   "image/jpeg",
