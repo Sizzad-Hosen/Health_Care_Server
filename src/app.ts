@@ -3,6 +3,7 @@ import cors from "cors";
 import cookieParser from 'cookie-parser';
 import router from "./app/routes";
 import config from "./app/config";
+import { prismaConnectionMeta } from "./shared/prisma";
 
 import { notFoundHandler } from "./app/middlewares/notFound";
 import globalErrorHandler from "./app/middlewares/globalErrorHandler";
@@ -28,6 +29,13 @@ app.get("/health", (req, res) => {
     message: "ok",
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
+    database: {
+      envKey: prismaConnectionMeta.envKey,
+      host: prismaConnectionMeta.host,
+      isNeon: prismaConnectionMeta.isNeon,
+      isLocalhostOnVercel: prismaConnectionMeta.isLocalhostOnVercel,
+      availableDbEnvKeys: prismaConnectionMeta.availableDbEnvKeys,
+    },
     ...(config.configWarnings.length > 0
       ? { configWarnings: config.configWarnings }
       : {}),
