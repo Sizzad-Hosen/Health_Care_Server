@@ -85,17 +85,33 @@ export const getAllFromDB = catchAsync(async (req: Request, res: Response) => {
     });
 });
 
-export const changeProfileStatus = catchAsync(async (req: Request, res: Response) => {
-    const { id } = req.params;
-    const result = await UserServices.changeProfileStatus(id, req.body);
+export const changeProfileStatus = catchAsync(
+    async (req: Request & { user?: IAuthUser }, res: Response) => {
+        const { id } = req.params;
+        const result = await UserServices.changeProfileStatus(id, req.body, req.user);
 
-    sendResponse(res, {
-        statusCode: httpStatus.OK,
-        success: true,
-        message: "Users profile status changed!",
-        data: result
-    });
-});
+        sendResponse(res, {
+            statusCode: httpStatus.OK,
+            success: true,
+            message: "User status updated successfully!",
+            data: result
+        });
+    }
+);
+
+export const changeUserRole = catchAsync(
+    async (req: Request & { user?: IAuthUser }, res: Response) => {
+        const { id } = req.params;
+        const result = await UserServices.changeUserRole(id, req.body, req.user);
+
+        sendResponse(res, {
+            statusCode: httpStatus.OK,
+            success: true,
+            message: "User role updated successfully!",
+            data: result
+        });
+    }
+);
 
 export const UserControllers = {
     createAdmin,
@@ -103,6 +119,7 @@ export const UserControllers = {
     createPatient,
     getAllFromDB,
     changeProfileStatus,
+    changeUserRole,
     getMyProfile,
     updateMyProfie
 };

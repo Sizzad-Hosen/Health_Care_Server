@@ -13,6 +13,12 @@ router.post(
   AuthControllers.loginUser
 );
 
+router.post(
+  "/google",
+  validateRequest(AuthValidation.googleLogin),
+  AuthControllers.googleLogin
+);
+
 router.post("/refreshtoken", AuthControllers.refreshToken);
 router.post("/refresh-token", AuthControllers.refreshToken);
 

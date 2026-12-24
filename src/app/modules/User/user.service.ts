@@ -1,10 +1,12 @@
-import { Admin, Doctor, Patient, Prisma, UserRole, UserStatus } from "@prisma/client";
+import { Admin, Doctor, Gender, Patient, Prisma, UserRole, UserStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import httpStatus from "http-status";
 import prisma from "../../../shared/prisma";
 import { fileUploader } from "../../../helpars/fileUploder";
 import { Request } from "express";
 import { IFile } from "../../interface/file";
 import config from "../../config";
+import ApiError from "../../errors/ApiError";
 import { IAuthUser } from "../../interface/common";
 import { IPaginationOptions } from "../../interface/pagination";
 import { paginationHelper } from "../../../helpars/paginationHelpers";
@@ -288,12 +290,17 @@ const getAllFromDB = async (params: any, options: IPaginationOptions) => {
 
     if (searchTerm) {
         andConditions.push({
-            OR: userSearchAbleFields.map(field => ({
-                [field]: {
-                    contains: searchTerm,
-                    mode: 'insensitive'
-                }
-            }))
+            OR: [
+                ...userSearchAbleFields.map(field => ({
+                    [field]: {
+                        contains: searchTerm,
+                        mode: 'insensitive' as const
+                    }
+                })),
+                { admin: { name: { contains: searchTerm, mode: 'insensitive' as const } } },
+                { doctor: { name: { contains: searchTerm, mode: 'insensitive' as const } } },
+                { patient: { name: { contains: searchTerm, mode: 'insensitive' as const } } },
+            ]
         });
     }
 
@@ -345,10 +352,29 @@ const getAllFromDB = async (params: any, options: IPaginationOptions) => {
     };
 };
 
-const changeProfileStatus = async (id: string, data: { status: UserStatus }) => {
-    await prisma.user.findUniqueOrThrow({
+const changeProfileStatus = async (
+    id: string,
+    data: { status: UserStatus },
+    currentUser?: IAuthUser
+) => {
+    const existingUser = await prisma.user.findUnique({
         where: { id }
     });
+
+    if (!existingUser) {
+        throw new ApiError(httpStatus.NOT_FOUND, "User not found!");
+    }
+
+    if (
+        currentUser?.email &&
+        existingUser.email === currentUser.email &&
+        data.status !== UserStatus.ACTIVE
+    ) {
+        throw new ApiError(
+            httpStatus.BAD_REQUEST,
+            "You cannot block or delete your own admin account!"
+        );
+    }
 
     const updateUserStatus = await prisma.user.update({
         where: { id },
@@ -360,11 +386,167 @@ const changeProfileStatus = async (id: string, data: { status: UserStatus }) => 
             needPasswordChange: true,
             status: true,
             createdAt: true,
-            updatedAt: true
+            updatedAt: true,
+            admin: true,
+            doctor: true,
+            patient: true
         }
     });
 
     return updateUserStatus;
+};
+
+const changeUserRole = async (
+    id: string,
+    data: { role: UserRole },
+    currentUser?: IAuthUser
+) => {
+    const existingUser = await prisma.user.findUnique({
+        where: { id },
+        include: {
+            admin: true,
+            doctor: true,
+            patient: true
+        }
+    });
+
+    if (!existingUser) {
+        throw new ApiError(httpStatus.NOT_FOUND, "User not found!");
+    }
+
+    if (
+        currentUser?.email &&
+        existingUser.email === currentUser.email &&
+        data.role !== UserRole.ADMIN
+    ) {
+        throw new ApiError(
+            httpStatus.BAD_REQUEST,
+            "You cannot remove your own admin role!"
+        );
+    }
+
+    if (existingUser.role === data.role) {
+        return {
+            id: existingUser.id,
+            email: existingUser.email,
+            role: existingUser.role,
+            needPasswordChange: existingUser.needPasswordChange,
+            status: existingUser.status,
+            createdAt: existingUser.createdAt,
+            updatedAt: existingUser.updatedAt,
+            admin: existingUser.admin,
+            doctor: existingUser.doctor,
+            patient: existingUser.patient
+        };
+    }
+
+    const baseProfile = existingUser.admin || existingUser.doctor || existingUser.patient;
+    const fallbackName =
+        baseProfile?.name ||
+        existingUser.email.split("@")[0].replace(/[._-]+/g, " ");
+    const fallbackPhone = baseProfile?.contactNumber || "+8801700000000";
+    const fallbackPhoto = baseProfile?.profilePhoto || null;
+    const fallbackAddress =
+        existingUser.doctor?.address || existingUser.patient?.address || "Dhaka, Bangladesh";
+    const fallbackGender =
+        existingUser.doctor?.gender || existingUser.patient?.gender || Gender.MALE;
+
+    const updatedUser = await prisma.$transaction(async (tx) => {
+        const userUpdateData: Prisma.UserUpdateInput = {
+            role: data.role
+        };
+
+        if (data.role === UserRole.ADMIN) {
+            let adminRecord = await tx.admin.findUnique({
+                where: { email: existingUser.email }
+            });
+            if (!adminRecord) {
+                adminRecord = await tx.admin.create({
+                    data: {
+                        name: fallbackName,
+                        email: existingUser.email,
+                        contactNumber: fallbackPhone,
+                        profilePhoto: fallbackPhoto
+                    }
+                });
+            } else if (adminRecord.isDeleted) {
+                adminRecord = await tx.admin.update({
+                    where: { id: adminRecord.id },
+                    data: { isDeleted: false }
+                });
+            }
+            userUpdateData.admin = { connect: { id: adminRecord.id } };
+        } else if (data.role === UserRole.DOCTOR) {
+            let doctorRecord = await tx.doctor.findUnique({
+                where: { email: existingUser.email }
+            });
+            if (!doctorRecord) {
+                doctorRecord = await tx.doctor.create({
+                    data: {
+                        name: fallbackName,
+                        email: existingUser.email,
+                        contactNumber: fallbackPhone,
+                        profilePhoto: fallbackPhoto,
+                        address: fallbackAddress,
+                        registrationNumber: `BMDC-${Date.now().toString().slice(-6)}`,
+                        experience: 1,
+                        gender: fallbackGender,
+                        appointmentFee: 1000,
+                        qualification: "MBBS",
+                        currentWorkingPlace: "CareFlow Medical Center",
+                        designation: "Consultant"
+                    }
+                });
+            } else if (doctorRecord.isDeleted) {
+                doctorRecord = await tx.doctor.update({
+                    where: { id: doctorRecord.id },
+                    data: { isDeleted: false }
+                });
+            }
+            userUpdateData.doctor = { connect: { id: doctorRecord.id } };
+        } else if (data.role === UserRole.PATIENT) {
+            let patientRecord = await tx.patient.findUnique({
+                where: { email: existingUser.email }
+            });
+            if (!patientRecord) {
+                patientRecord = await tx.patient.create({
+                    data: {
+                        name: fallbackName,
+                        email: existingUser.email,
+                        contactNumber: fallbackPhone,
+                        profilePhoto: fallbackPhoto,
+                        address: fallbackAddress,
+                        gender: fallbackGender
+                    }
+                });
+            } else if (patientRecord.isDeleted) {
+                patientRecord = await tx.patient.update({
+                    where: { id: patientRecord.id },
+                    data: { isDeleted: false }
+                });
+            }
+            userUpdateData.patient = { connect: { id: patientRecord.id } };
+        }
+
+        return tx.user.update({
+            where: { id },
+            data: userUpdateData,
+            select: {
+                id: true,
+                email: true,
+                role: true,
+                needPasswordChange: true,
+                status: true,
+                createdAt: true,
+                updatedAt: true,
+                admin: true,
+                doctor: true,
+                patient: true
+            }
+        });
+    });
+
+    return updatedUser;
 };
 
 export const UserServices = {
@@ -373,6 +555,7 @@ export const UserServices = {
     createPatient,
     getAllFromDB,
     changeProfileStatus,
+    changeUserRole,
     getMyProfile,
     updateMyProfie
 };

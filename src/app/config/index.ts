@@ -39,6 +39,8 @@ const envSchema = z
     FAIL_URL: z.string().url("FAIL_URL must be a valid URL"),
     SSL_PAYMENT_API: z.string().url("SSL_PAYMENT_API must be a valid URL"),
     SSL_VALIDATIOIN_API: z.string().url("SSL_VALIDATIOIN_API must be a valid URL"),
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_SECRET: z.string().optional(),
   })
   .refine((data) => Boolean(data.STORE_PASS || data.STORE_PASSWORD), {
     message: "Either STORE_PASS or STORE_PASSWORD is required",
@@ -92,5 +94,9 @@ export default {
     ipnUrl: `${derivedBackendOrigin}/api/v1/payments/ipn`,
     sslPaymentApi: env.SSL_PAYMENT_API,
     sslValidationApi: env.SSL_VALIDATIOIN_API,
+  },
+  google: {
+    clientId: env.GOOGLE_CLIENT_ID?.trim() || "",
+    clientSecret: env.GOOGLE_CLIENT_SECRET?.trim() || "",
   },
 };

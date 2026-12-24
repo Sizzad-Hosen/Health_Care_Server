@@ -1,5 +1,5 @@
 
-import { Gender, UserStatus } from "@prisma/client";
+import { Gender, UserRole, UserStatus } from "@prisma/client";
 import { z } from "zod";
 
 const createAdmin = z.object({
@@ -76,11 +76,18 @@ const updateStatus = z.object({
     body: z.object({
         status: z.enum([UserStatus.ACTIVE, UserStatus.BLOCKED, UserStatus.DELETED])
     })
-})
+});
+
+const updateRole = z.object({
+    body: z.object({
+        role: z.enum([UserRole.ADMIN, UserRole.DOCTOR, UserRole.PATIENT])
+    })
+});
 
 export const userValidation = {
     createAdmin,
     createDoctor,
     createPatient,
-    updateStatus
+    updateStatus,
+    updateRole
 }

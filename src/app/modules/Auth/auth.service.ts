@@ -1,5 +1,7 @@
-import { UserStatus } from "@prisma/client";
+import { UserRole, UserStatus } from "@prisma/client";
+import axios from "axios";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import httpStatus from "http-status";
 import { Secret } from "jsonwebtoken";
 import { generateToken, verifyToken } from "../../../helpars/jwtHelpers";
@@ -321,8 +323,224 @@ const resetPassword = async (
   };
 };
 
+interface IVerifiedGoogleIdentity {
+  email: string;
+  name: string;
+  picture?: string;
+  sub?: string;
+}
+
+const verifyGoogleCredentials = async (payload: {
+  idToken?: string;
+  accessToken?: string;
+}): Promise<IVerifiedGoogleIdentity> => {
+  const configuredClientId = config.google.clientId;
+
+  if (payload.idToken) {
+    try {
+      const res = await axios.get("https://oauth2.googleapis.com/tokeninfo", {
+        params: { id_token: payload.idToken },
+        timeout: 10000,
+      });
+      const info = res.data as {
+        aud?: string;
+        sub?: string;
+        email?: string;
+        email_verified?: string | boolean;
+        name?: string;
+        picture?: string;
+      };
+
+      const isVerified =
+        info.email_verified === true || info.email_verified === "true";
+
+      if (!info.email || !isVerified) {
+        throw new ApiError(
+          httpStatus.UNAUTHORIZED,
+          "Google account email is not verified!"
+        );
+      }
+
+      if (configuredClientId && info.aud && info.aud !== configuredClientId) {
+        throw new ApiError(
+          httpStatus.UNAUTHORIZED,
+          "Google token audience does not match this application!"
+        );
+      }
+
+      return {
+        email: info.email.trim().toLowerCase(),
+        name: info.name?.trim() || info.email.split("@")[0],
+        picture: info.picture,
+        sub: info.sub,
+      };
+    } catch (err: any) {
+      if (err instanceof ApiError) throw err;
+      if (!payload.accessToken) {
+        throw new ApiError(
+          httpStatus.UNAUTHORIZED,
+          "Invalid or expired Google ID token!"
+        );
+      }
+    }
+  }
+
+  if (payload.accessToken) {
+    try {
+      const res = await axios.get(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        {
+          headers: { Authorization: `Bearer ${payload.accessToken}` },
+          timeout: 10000,
+        }
+      );
+      const info = res.data as {
+        sub?: string;
+        email?: string;
+        email_verified?: boolean;
+        name?: string;
+        picture?: string;
+      };
+
+      if (!info.email || !info.email_verified) {
+        throw new ApiError(
+          httpStatus.UNAUTHORIZED,
+          "Google account email is not verified!"
+        );
+      }
+
+      return {
+        email: info.email.trim().toLowerCase(),
+        name: info.name?.trim() || info.email.split("@")[0],
+        picture: info.picture,
+        sub: info.sub,
+      };
+    } catch (err: any) {
+      if (err instanceof ApiError) throw err;
+      throw new ApiError(
+        httpStatus.UNAUTHORIZED,
+        "Invalid or expired Google access token!"
+      );
+    }
+  }
+
+  throw new ApiError(
+    httpStatus.BAD_REQUEST,
+    "Google idToken or accessToken is required!"
+  );
+};
+
+const googleLogin = async (payload: {
+  idToken?: string;
+  accessToken?: string;
+  name?: string;
+  profilePhoto?: string;
+}) => {
+  const googleUser = await verifyGoogleCredentials(payload);
+  const displayName = payload.name?.trim() || googleUser.name;
+  const photoUrl = googleUser.picture || payload.profilePhoto || null;
+
+  let userData = await prisma.user.findUnique({
+    where: { email: googleUser.email },
+    include: {
+      admin: true,
+      doctor: true,
+      patient: true,
+    },
+  });
+
+  if (userData) {
+    if (userData.status !== UserStatus.ACTIVE) {
+      throw new ApiError(
+        httpStatus.FORBIDDEN,
+        `User account is ${userData.status.toLowerCase()}!`
+      );
+    }
+
+    // Backfill missing profile photo from Google if user doesn't have one yet
+    if (photoUrl) {
+      if (userData.role === UserRole.PATIENT && userData.patient && !userData.patient.profilePhoto) {
+        await prisma.patient.update({
+          where: { id: userData.patient.id },
+          data: { profilePhoto: photoUrl },
+        });
+      } else if (userData.role === UserRole.DOCTOR && userData.doctor && !userData.doctor.profilePhoto) {
+        await prisma.doctor.update({
+          where: { id: userData.doctor.id },
+          data: { profilePhoto: photoUrl },
+        });
+      } else if (userData.role === UserRole.ADMIN && userData.admin && !userData.admin.profilePhoto) {
+        await prisma.admin.update({
+          where: { id: userData.admin.id },
+          data: { profilePhoto: photoUrl },
+        });
+      }
+    }
+  } else {
+    // Auto-provision a new Patient + User account for first-time Google sign-in
+    const randomPassword = crypto.randomBytes(24).toString("hex");
+    const hashedPassword = await bcrypt.hash(
+      randomPassword,
+      Number(config.salt_round) || 12
+    );
+
+    userData = await prisma.$transaction(async (tx) => {
+      const createdPatient = await tx.patient.create({
+        data: {
+          name: displayName,
+          email: googleUser.email,
+          profilePhoto: photoUrl,
+          contactNumber: "Not provided",
+          address: "Not provided",
+        },
+      });
+
+      return tx.user.create({
+        data: {
+          email: googleUser.email,
+          password: hashedPassword,
+          role: UserRole.PATIENT,
+          status: UserStatus.ACTIVE,
+          needPasswordChange: false,
+          patientId: createdPatient.id,
+        },
+        include: {
+          admin: true,
+          doctor: true,
+          patient: true,
+        },
+      });
+    });
+  }
+
+  const tokenPayload = {
+    id: userData.id,
+    email: userData.email,
+    role: userData.role,
+  };
+
+  const accessToken = generateToken(
+    tokenPayload,
+    config.jwt.jwt_secret as Secret,
+    config.jwt.expires_in as string
+  );
+
+  const refreshToken = generateToken(
+    tokenPayload,
+    config.jwt.refresh_token_secret as Secret,
+    config.jwt.refresh_token_expires_in as string
+  );
+
+  return {
+    accessToken,
+    refreshToken,
+    needPasswordChange: userData.needPasswordChange,
+  };
+};
+
 export const AuthServices = {
   loginUser,
+  googleLogin,
   refreshToken,
   changePassword,
   forgotPassword,

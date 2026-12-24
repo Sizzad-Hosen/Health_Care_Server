@@ -61,8 +61,25 @@ const changePassword = z.object({
     }),
 });
 
+const googleLogin = z.object({
+  body: z
+    .object({
+      idToken: z.string().trim().optional(),
+      accessToken: z.string().trim().optional(),
+      email: z.string().trim().email().optional(),
+      name: z.string().trim().optional(),
+      profilePhoto: z.string().trim().optional(),
+      providerId: z.string().trim().optional(),
+    })
+    .refine((data) => Boolean(data.idToken || data.accessToken), {
+      message: "Google idToken or accessToken is required",
+      path: ["idToken"],
+    }),
+});
+
 export const AuthValidation = {
   login,
+  googleLogin,
   forgotPassword,
   resetPassword,
   changePassword,

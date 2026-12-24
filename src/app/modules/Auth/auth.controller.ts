@@ -100,8 +100,34 @@ export const resetPassword = catchAsync(async (req, res) => {
   });
 });
 
+const googleLogin = catchAsync(async (req, res) => {
+  const result = await AuthServices.googleLogin(req.body);
+  const { refreshToken } = result;
+
+  res.cookie("refreshToken", refreshToken, {
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    sameSite: "lax",
+  });
+
+  res.cookie("accessToken", result.accessToken, {
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 24 * 60 * 60 * 1000,
+  });
+
+  sendResponse(res, {
+    success: true,
+    statusCode: httpStatus.OK,
+    message: "Google login successful!",
+    data: result,
+  });
+});
+
 export const AuthControllers = {
   loginUser,
+  googleLogin,
   refreshToken,
   resetPassword,
   changePasword,

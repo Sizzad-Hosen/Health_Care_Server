@@ -69,6 +69,13 @@ router.patch(
 );
 
 router.patch(
+    '/:id/role',
+    auth(UserRole.ADMIN),
+    validateRequest(userValidation.updateRole),
+    UserControllers.changeUserRole
+);
+
+router.patch(
     "/update-my-profile",
     auth(UserRole.ADMIN, UserRole.DOCTOR, UserRole.PATIENT),
     fileUploader.uploadProfileImage,
