@@ -12,6 +12,7 @@ export const doctorFilterableFields: string[] = [
     'email',
     'contactNumber',
     'gender',
+    'appointmentFee',
     'apointmentFee',
     'specialties'
 ];

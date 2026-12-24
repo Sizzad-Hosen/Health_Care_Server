@@ -5,6 +5,7 @@ import { UserRole } from '@prisma/client';
 
 import { DoctorValidation } from './doctor.validation';
 import { validateRequest } from '../../middlewares/validateRequest';
+import { fileUploader } from '../../../helpars/fileUploder';
 
 const router = express.Router();
 
@@ -16,7 +17,9 @@ router.get('/:id', DoctorController.getByIdFromDB);
 
 router.patch(
     '/:id',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN, UserRole.DOCTOR),
+    auth(UserRole.ADMIN, UserRole.DOCTOR),
+    fileUploader.uploadProfileImage,
+    fileUploader.attachUploadedProfilePhoto,
     validateRequest(DoctorValidation.update),
     DoctorController.updateIntoDB
 );
@@ -24,14 +27,14 @@ router.patch(
 //task 5
 router.delete(
     '/:id',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     DoctorController.deleteFromDB
 );
 
 // task 6
 router.delete(
     '/soft/:id',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     DoctorController.softDelete);
 
 export const DoctorRoutes = router

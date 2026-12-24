@@ -6,6 +6,7 @@ const updateAdminValdation = {
     body: z.object({
       name: z.string().optional(),
       email: z.string().email("Invalid email format").optional(),
+      profilePhoto: z.string().optional(),
       contactNumber: z
         .string()
         .min(5, "Contact number must be at least 5 digits")

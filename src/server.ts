@@ -1,9 +1,12 @@
 import { Server } from 'http';
+import cron, { ScheduledTask } from 'node-cron';
 import app from './app';
 import config from './app/config';
+import { AppointmentService } from './app/modules/Appointment/appointment.service';
 import prisma from './shared/prisma';
 
 let server: Server;
+let unpaidCleanupTask: ScheduledTask | null = null;
 let isShuttingDown = false;
 
 const shutdown = async (signal: string, exitCode = 0) => {
@@ -13,6 +16,10 @@ const shutdown = async (signal: string, exitCode = 0) => {
 
     isShuttingDown = true;
     console.info(`${signal} received. Shutting down gracefully...`);
+
+    if (unpaidCleanupTask) {
+        unpaidCleanupTask.stop();
+    }
 
     if (server) {
         await new Promise<void>((resolve, reject) => {
@@ -35,6 +42,13 @@ const shutdown = async (signal: string, exitCode = 0) => {
 async function main() {
     server = app.listen(config.port, () => {
         console.log("Server is running on port ", config.port);
+    });
+
+    // Automatically cancel abandoned unpaid bookings older than 30 minutes and free their slots
+    unpaidCleanupTask = cron.schedule('*/5 * * * *', () => {
+        void AppointmentService.cancelUnpaidAppointments().catch((err) => {
+            console.error('[Cron:cancelUnpaidAppointments] Failed:', err);
+        });
     });
 
     process.on('SIGTERM', () => {

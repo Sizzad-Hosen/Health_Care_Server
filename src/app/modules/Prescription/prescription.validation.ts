@@ -8,6 +8,7 @@ const create = z.object({
         instructions: z.string({
             message: 'Instructions is required',
         }),
+        followUpDate: z.string().optional(),
     }),
 });
 

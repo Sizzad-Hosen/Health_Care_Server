@@ -10,22 +10,21 @@ const router = express.Router();
 
 router.get(
     '/',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     PrescriptionController.getAllFromDB
 );
 
 router.get(
     '/my-prescription',
-    auth(UserRole.PATIENT),
+    auth(UserRole.PATIENT, UserRole.DOCTOR),
     PrescriptionController.patientPrescription
-)
+);
 
 router.post(
     '/',
-    auth(UserRole.DOCTOR),
+    auth(UserRole.ADMIN, UserRole.DOCTOR),
     validateRequest(PrescriptionValidation.create),
     PrescriptionController.insertIntoDB
-)
-
+);
 
 export const PrescriptionRoutes = router;

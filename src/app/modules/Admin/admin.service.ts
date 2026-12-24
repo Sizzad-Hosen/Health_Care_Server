@@ -4,7 +4,6 @@ import { paginationHelper } from "../../../helpars/paginationHelpers";
 import prisma from "../../../shared/prisma";
 import { IAdminFilterRequest } from "./admin.interface";
 import { IPaginationOptions } from "../../interface/pagination";
-import bcrypt from "bcryptjs";
 
 const getAllFromDb = async (params:IAdminFilterRequest, options:IPaginationOptions) => {
 const {searchTerm, ...filerData}= params;
@@ -93,6 +92,7 @@ const updateByIdDB = async(id:string,data: Partial<Admin>)=>{
         data:data
     })
 
+    return result;
 }
 const deleteByIdFromDB = async(id:string)=>{
 
@@ -120,6 +120,7 @@ const deleteByIdFromDB = async(id:string)=>{
 
     })
 
+    return result;
 
 }
 const softDeleteByIdFromDB = async(id:string)=>{
@@ -154,6 +155,7 @@ const softDeleteByIdFromDB = async(id:string)=>{
 
     })
 
+    return result;
 
 }
 

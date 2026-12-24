@@ -4,6 +4,8 @@ import { catchAsync } from "../../../shared/catchAsync";
 import { sendResponse } from "../../../shared/sendResponse";
 import httpStatus from "http-status";
 import { IAuthUser } from "../../interface/common";
+import pick from "../../../shared/pick";
+import { userFilterableFields } from "./user.constant";
 
 const createAdmin = catchAsync(async (req: Request, res: Response) => {
 
@@ -68,4 +70,56 @@ const updateMyProfie = catchAsync(async (req: Request & { user?: IAuthUser }, re
 });
 
 
-export const UserControllers = { createAdmin , createDoctor, createPatient , getMyProfile , updateMyProfie};
+export const getAllFromDB = catchAsync(async (req: Request, res: Response) => {
+    const filters = pick(req.query, userFilterableFields);
+    const options = pick(req.query, ['limit', 'page', 'sortBy', 'sortOrder']);
+
+    const result = await UserServices.getAllFromDB(filters, options);
+
+    sendResponse(res, {
+        statusCode: httpStatus.OK,
+        success: true,
+        message: "Users data fetched!",
+        meta: result.meta,
+        data: result.data
+    });
+});
+
+export const changeProfileStatus = catchAsync(
+    async (req: Request & { user?: IAuthUser }, res: Response) => {
+        const { id } = req.params;
+        const result = await UserServices.changeProfileStatus(id, req.body, req.user);
+
+        sendResponse(res, {
+            statusCode: httpStatus.OK,
+            success: true,
+            message: "User status updated successfully!",
+            data: result
+        });
+    }
+);
+
+export const changeUserRole = catchAsync(
+    async (req: Request & { user?: IAuthUser }, res: Response) => {
+        const { id } = req.params;
+        const result = await UserServices.changeUserRole(id, req.body, req.user);
+
+        sendResponse(res, {
+            statusCode: httpStatus.OK,
+            success: true,
+            message: "User role updated successfully!",
+            data: result
+        });
+    }
+);
+
+export const UserControllers = {
+    createAdmin,
+    createDoctor,
+    createPatient,
+    getAllFromDB,
+    changeProfileStatus,
+    changeUserRole,
+    getMyProfile,
+    updateMyProfie
+};

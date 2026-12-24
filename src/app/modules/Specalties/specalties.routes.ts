@@ -24,7 +24,7 @@ router.get(
 
 router.post(
     '/',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     fileUploader.upload.single('file'),
     (req: Request, res: Response, next: NextFunction) => {
         req.body = SpecialtiesValidtaion.create.parse(JSON.parse(req.body.data))
@@ -34,7 +34,7 @@ router.post(
 
 router.patch(
     '/:id',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     fileUploader.upload.single('file'),
     (req: Request, res: Response, next: NextFunction) => {
         req.body = SpecialtiesValidtaion.update.parse(JSON.parse(req.body.data))
@@ -55,7 +55,7 @@ router.patch(
 
 router.delete(
     '/:id',
-    auth(UserRole.SUPER_ADMIN, UserRole.ADMIN),
+    auth(UserRole.ADMIN),
     SpecialtiesController.deleteFromDB
 );
 
