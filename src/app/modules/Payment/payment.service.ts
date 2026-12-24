@@ -13,6 +13,15 @@ import { IAuthUser } from "../../interface/common";
 import { IPaginationOptions } from "../../interface/pagination";
 import { SSLService } from "../SSL/ssl.service";
 
+const SETTLED_PAYMENT_STATUSES: PaymentStatus[] = [
+  PaymentStatus.PAID,
+  PaymentStatus.APPROVED,
+  PaymentStatus.COMPLETED,
+];
+
+const isSettledPayment = (status: PaymentStatus): boolean =>
+  SETTLED_PAYMENT_STATUSES.includes(status);
+
 export const generateTransactionId = (): string => {
   const shortId = uuidv4().replace(/-/g, "").slice(0, 8).toUpperCase();
   return `PH-HC-${Date.now()}-${shortId}`;
@@ -42,8 +51,8 @@ const initPayment = async (appointmentId: string) => {
   }
 
   if (
-    paymentData.status === PaymentStatus.PAID ||
-    paymentData.appointment.paymentStatus === PaymentStatus.PAID
+    isSettledPayment(paymentData.status) ||
+    isSettledPayment(paymentData.appointment.paymentStatus)
   ) {
     throw new ApiError(
       httpStatus.BAD_REQUEST,
@@ -51,10 +60,13 @@ const initPayment = async (appointmentId: string) => {
     );
   }
 
-  if (paymentData.appointment.status === AppointmentStatus.CANCELED) {
+  if (
+    paymentData.status === PaymentStatus.CANCELLED ||
+    paymentData.appointment.status === AppointmentStatus.CANCELED
+  ) {
     throw new ApiError(
       httpStatus.BAD_REQUEST,
-      "Cannot initiate payment for a canceled appointment!"
+      "Cannot initiate payment for a cancelled appointment!"
     );
   }
 
@@ -120,8 +132,8 @@ const validatePayment = async (payload: Record<string, any>) => {
 
   // Idempotent return if IPN or callback already verified this transaction
   if (
-    existingPayment.status === PaymentStatus.PAID &&
-    existingPayment.appointment.paymentStatus === PaymentStatus.PAID
+    isSettledPayment(existingPayment.status) &&
+    isSettledPayment(existingPayment.appointment.paymentStatus)
   ) {
     return {
       verified: true,
@@ -173,10 +185,13 @@ const validatePayment = async (payload: Record<string, any>) => {
     );
   }
 
-  if (existingPayment.appointment.status === AppointmentStatus.CANCELED) {
+  if (
+    existingPayment.status === PaymentStatus.CANCELLED ||
+    existingPayment.appointment.status === AppointmentStatus.CANCELED
+  ) {
     throw new ApiError(
       httpStatus.CONFLICT,
-      "This appointment was already canceled before payment confirmation!"
+      "This appointment was already cancelled before payment confirmation!"
     );
   }
 
@@ -240,7 +255,7 @@ const handleFailedPayment = async (payload: Record<string, any>) => {
     };
   }
 
-  if (existingPayment.status !== PaymentStatus.PAID) {
+  if (!isSettledPayment(existingPayment.status)) {
     await prisma.payment.update({
       where: { id: existingPayment.id },
       data: {
@@ -284,14 +299,15 @@ const handleCanceledPayment = async (payload: Record<string, any>) => {
     };
   }
 
-  if (existingPayment.status !== PaymentStatus.PAID) {
+  if (!isSettledPayment(existingPayment.status)) {
     await prisma.$transaction(async (tx) => {
       await tx.payment.update({
         where: { id: existingPayment.id },
         data: {
+          status: PaymentStatus.CANCELLED,
           paymentGatewayData: {
             ...(payload || {}),
-            gatewayOutcome: "CANCELED",
+            gatewayOutcome: "CANCELLED",
             recordedAt: new Date().toISOString(),
           } as Prisma.InputJsonValue,
         },
@@ -301,6 +317,7 @@ const handleCanceledPayment = async (payload: Record<string, any>) => {
         where: { id: existingPayment.appointmentId },
         data: {
           status: AppointmentStatus.CANCELED,
+          paymentStatus: PaymentStatus.CANCELLED,
         },
       });
 
@@ -414,34 +431,38 @@ const getAllPaymentsForAdmin = async (
       ? { [options.sortBy]: options.sortOrder as Prisma.SortOrder }
       : { createdAt: "desc" };
 
-  const [data, total, paidAgg, unpaidCount] = await Promise.all([
-    prisma.payment.findMany({
-      where: whereConditions,
-      skip,
-      take: limit,
-      orderBy,
-      include: {
-        appointment: {
-          include: {
-            patient: true,
-            doctor: {
-              include: {
-                doctorSpecialties: { include: { specialties: true } },
+  const [data, total, paidAgg, pendingCount, approvedCount, completedCount, cancelledCount] =
+    await Promise.all([
+      prisma.payment.findMany({
+        where: whereConditions,
+        skip,
+        take: limit,
+        orderBy,
+        include: {
+          appointment: {
+            include: {
+              patient: true,
+              doctor: {
+                include: {
+                  doctorSpecialties: { include: { specialties: true } },
+                },
               },
+              schedule: true,
             },
-            schedule: true,
           },
         },
-      },
-    }),
-    prisma.payment.count({ where: whereConditions }),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      _count: { id: true },
-      where: { status: PaymentStatus.PAID },
-    }),
-    prisma.payment.count({ where: { status: PaymentStatus.UNPAID } }),
-  ]);
+      }),
+      prisma.payment.count({ where: whereConditions }),
+      prisma.payment.aggregate({
+        _sum: { amount: true },
+        _count: { id: true },
+        where: { status: { in: SETTLED_PAYMENT_STATUSES } },
+      }),
+      prisma.payment.count({ where: { status: PaymentStatus.PENDING } }),
+      prisma.payment.count({ where: { status: PaymentStatus.APPROVED } }),
+      prisma.payment.count({ where: { status: PaymentStatus.COMPLETED } }),
+      prisma.payment.count({ where: { status: PaymentStatus.CANCELLED } }),
+    ]);
 
   return {
     meta: {
@@ -450,7 +471,11 @@ const getAllPaymentsForAdmin = async (
       total,
       totalRevenue: paidAgg._sum.amount ?? 0,
       paidCount: paidAgg._count.id,
-      unpaidCount,
+      unpaidCount: pendingCount,
+      pendingCount,
+      approvedCount,
+      completedCount,
+      cancelledCount,
     },
     data,
   };
@@ -476,7 +501,11 @@ const extractPaymentMethodDetails = (
   const paymentMethod =
     cardType ||
     [cardBrand, cardIssuer].filter(Boolean).join(" - ") ||
-    (status === PaymentStatus.PAID ? `${provider} (Online)` : "Pending (SSLCommerz)");
+    (isSettledPayment(status)
+      ? `${provider} (Online)`
+      : status === PaymentStatus.CANCELLED
+        ? "Cancelled"
+        : "Pending (SSLCommerz)");
 
   return {
     paymentMethod,
@@ -541,10 +570,10 @@ const getMyPayments = async (
     prisma.payment.aggregate({
       _sum: { amount: true },
       _count: { id: true },
-      where: { AND: [roleScope, { status: PaymentStatus.PAID }] },
+      where: { AND: [roleScope, { status: { in: SETTLED_PAYMENT_STATUSES } }] },
     }),
     prisma.payment.count({
-      where: { AND: [roleScope, { status: PaymentStatus.UNPAID }] },
+      where: { AND: [roleScope, { status: PaymentStatus.PENDING }] },
     }),
   ]);
 
@@ -566,6 +595,185 @@ const getMyPayments = async (
   };
 };
 
+/**
+ * Role-based PaymentStatus state machine:
+ *   PENDING   -> PAID (only via server-side SSLCommerz verification)
+ *             -> CANCELLED (PATIENT for own booking, DOCTOR for own booking, or ADMIN)
+ *   PAID      -> APPROVED (ADMIN or DOCTOR for own booking)
+ *             -> COMPLETED (DOCTOR for own booking, or ADMIN)
+ *             -> CANCELLED (ADMIN only)
+ *   APPROVED  -> COMPLETED (DOCTOR for own booking, or ADMIN)
+ *             -> CANCELLED (ADMIN only)
+ *   COMPLETED -> terminal
+ *   CANCELLED -> terminal
+ */
+const updatePaymentStatus = async (
+  paymentId: string,
+  nextStatus: PaymentStatus,
+  user: IAuthUser
+) => {
+  const existingPayment = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    include: {
+      appointment: {
+        include: {
+          patient: true,
+          doctor: true,
+          schedule: true,
+        },
+      },
+    },
+  });
+
+  if (!existingPayment) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Payment record not found!");
+  }
+
+  const currentStatus = existingPayment.status;
+
+  if (currentStatus === nextStatus) {
+    return existingPayment;
+  }
+
+  // Terminal states cannot transition
+  if (
+    currentStatus === PaymentStatus.COMPLETED ||
+    currentStatus === PaymentStatus.CANCELLED
+  ) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      `Cannot change status of an already ${currentStatus.toLowerCase()} payment!`
+    );
+  }
+
+  // Security rule: PAID can only be set by server-verified SSLCommerz callback
+  if (nextStatus === PaymentStatus.PAID) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Payment can only be marked PAID through verified SSLCommerz checkout!"
+    );
+  }
+
+  if (nextStatus === PaymentStatus.PENDING) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Cannot revert payment status back to PENDING!"
+    );
+  }
+
+  // Role & ownership authorization
+  if (user?.role === UserRole.PATIENT) {
+    if (existingPayment.appointment.patient.email !== user.email) {
+      throw new ApiError(
+        httpStatus.FORBIDDEN,
+        "You can only manage your own payments!"
+      );
+    }
+    if (
+      nextStatus !== PaymentStatus.CANCELLED ||
+      currentStatus !== PaymentStatus.PENDING
+    ) {
+      throw new ApiError(
+        httpStatus.FORBIDDEN,
+        "Patients can only cancel their own PENDING payments!"
+      );
+    }
+  } else if (user?.role === UserRole.DOCTOR) {
+    if (existingPayment.appointment.doctor.email !== user.email) {
+      throw new ApiError(
+        httpStatus.FORBIDDEN,
+        "You can only update payment status for your own appointments!"
+      );
+    }
+    if (
+      nextStatus === PaymentStatus.CANCELLED &&
+      currentStatus !== PaymentStatus.PENDING
+    ) {
+      throw new ApiError(
+        httpStatus.FORBIDDEN,
+        "Only admins can cancel a payment that has already been paid or approved!"
+      );
+    }
+  }
+
+  // State transition business rules
+  if (
+    nextStatus === PaymentStatus.APPROVED &&
+    currentStatus !== PaymentStatus.PAID
+  ) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Only a PAID payment can be APPROVED!"
+    );
+  }
+
+  if (
+    nextStatus === PaymentStatus.COMPLETED &&
+    currentStatus !== PaymentStatus.PAID &&
+    currentStatus !== PaymentStatus.APPROVED
+  ) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Only a PAID or APPROVED payment can be marked COMPLETED!"
+    );
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.update({
+      where: { id: existingPayment.id },
+      data: { status: nextStatus },
+      include: {
+        appointment: {
+          include: {
+            patient: true,
+            doctor: true,
+            schedule: true,
+          },
+        },
+      },
+    });
+
+    // Keep Appointment.paymentStatus and Appointment.status synchronized
+    let nextAppointmentStatus = existingPayment.appointment.status;
+    if (
+      nextStatus === PaymentStatus.APPROVED &&
+      existingPayment.appointment.status === AppointmentStatus.SCHEDULED
+    ) {
+      nextAppointmentStatus = AppointmentStatus.INPROGRESS;
+    } else if (nextStatus === PaymentStatus.COMPLETED) {
+      nextAppointmentStatus = AppointmentStatus.COMPLETED;
+    } else if (nextStatus === PaymentStatus.CANCELLED) {
+      nextAppointmentStatus = AppointmentStatus.CANCELED;
+    }
+
+    await tx.appointment.update({
+      where: { id: existingPayment.appointmentId },
+      data: {
+        paymentStatus: nextStatus,
+        status: nextAppointmentStatus,
+      },
+    });
+
+    if (nextStatus === PaymentStatus.CANCELLED) {
+      await tx.doctorSchedules.updateMany({
+        where: {
+          doctorId: existingPayment.appointment.doctorId,
+          scheduleId: existingPayment.appointment.scheduleId,
+          appointmentId: existingPayment.appointmentId,
+        },
+        data: {
+          isBooked: false,
+          appointmentId: null,
+        },
+      });
+    }
+
+    return payment;
+  });
+
+  return updated;
+};
+
 export const PaymentService = {
   initPayment,
   validatePayment,
@@ -574,4 +782,5 @@ export const PaymentService = {
   getPaymentReceiptByTransaction,
   getAllPaymentsForAdmin,
   getMyPayments,
+  updatePaymentStatus,
 };

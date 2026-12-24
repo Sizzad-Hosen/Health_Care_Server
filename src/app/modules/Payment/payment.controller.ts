@@ -188,6 +188,25 @@ const getMyPayments = catchAsync(
   }
 );
 
+const updatePaymentStatus = catchAsync(
+  async (req: Request & { user?: IAuthUser }, res: Response) => {
+    const { id } = req.params;
+    const { status } = req.body;
+    const result = await PaymentService.updatePaymentStatus(
+      id,
+      status,
+      req.user as IAuthUser
+    );
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      success: true,
+      message: `Payment status updated to ${status} successfully!`,
+      data: result,
+    });
+  }
+);
+
 export const PaymentController = {
   initPayment,
   validatePayment,
@@ -197,4 +216,5 @@ export const PaymentController = {
   getPaymentReceipt,
   getAllFromDB,
   getMyPayments,
+  updatePaymentStatus,
 };

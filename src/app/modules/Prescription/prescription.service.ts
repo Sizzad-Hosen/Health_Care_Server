@@ -13,7 +13,9 @@ const insertIntoDB = async (user: IAuthUser, payload: Partial<Prescription>) => 
         where: {
             id: payload.appointmentId,
             status: AppointmentStatus.COMPLETED,
-            paymentStatus: PaymentStatus.PAID
+            paymentStatus: {
+                in: [PaymentStatus.PAID, PaymentStatus.APPROVED, PaymentStatus.COMPLETED],
+            }
         },
         include: {
             doctor: true

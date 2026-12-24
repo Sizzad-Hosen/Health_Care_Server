@@ -14,6 +14,12 @@ import { IPaginationOptions } from "../../interface/pagination";
 import { generateTransactionId } from "../Payment/payment.service";
 import { SSLService } from "../SSL/ssl.service";
 
+const SETTLED_PAYMENT_STATUSES: PaymentStatus[] = [
+  PaymentStatus.PAID,
+  PaymentStatus.APPROVED,
+  PaymentStatus.COMPLETED,
+];
+
 const createAppointment = async (
   user: IAuthUser,
   payload: {
@@ -123,7 +129,7 @@ const createAppointment = async (
         scheduleId: payload.scheduleId,
         videoCallingId,
         status: AppointmentStatus.SCHEDULED,
-        paymentStatus: PaymentStatus.UNPAID,
+        paymentStatus: PaymentStatus.PENDING,
       },
       include: {
         patient: true,
@@ -156,7 +162,7 @@ const createAppointment = async (
         appointmentId: createdAppointment.id,
         amount: doctorData.appointmentFee,
         transactionId,
-        status: PaymentStatus.UNPAID,
+        status: PaymentStatus.PENDING,
       },
     });
 
@@ -475,11 +481,11 @@ const changeAppointmentStatus = async (
     }
   }
 
-  // Server business rule: consultation cannot start or complete until payment is verified PAID
+  // Server business rule: consultation cannot start or complete until payment is verified PAID/APPROVED
   if (
     (status === AppointmentStatus.INPROGRESS ||
       status === AppointmentStatus.COMPLETED) &&
-    appointmentData.paymentStatus !== PaymentStatus.PAID
+    !SETTLED_PAYMENT_STATUSES.includes(appointmentData.paymentStatus)
   ) {
     throw new ApiError(
       httpStatus.BAD_REQUEST,
@@ -498,12 +504,28 @@ const changeAppointmentStatus = async (
   }
 
   const result = await prisma.$transaction(async (tx) => {
+    let nextPaymentStatus = appointmentData.paymentStatus;
+    if (
+      status === AppointmentStatus.INPROGRESS &&
+      appointmentData.paymentStatus === PaymentStatus.PAID
+    ) {
+      nextPaymentStatus = PaymentStatus.APPROVED;
+    } else if (status === AppointmentStatus.COMPLETED) {
+      nextPaymentStatus = PaymentStatus.COMPLETED;
+    } else if (
+      status === AppointmentStatus.CANCELED &&
+      appointmentData.paymentStatus === PaymentStatus.PENDING
+    ) {
+      nextPaymentStatus = PaymentStatus.CANCELLED;
+    }
+
     const updated = await tx.appointment.update({
       where: {
         id: appointmentId,
       },
       data: {
         status,
+        paymentStatus: nextPaymentStatus,
       },
       include: {
         doctor: true,
@@ -512,6 +534,16 @@ const changeAppointmentStatus = async (
         payment: true,
       },
     });
+
+    if (
+      appointmentData.payment &&
+      nextPaymentStatus !== appointmentData.payment.status
+    ) {
+      await tx.payment.update({
+        where: { id: appointmentData.payment.id },
+        data: { status: nextPaymentStatus },
+      });
+    }
 
     if (status === AppointmentStatus.CANCELED) {
       await tx.doctorSchedules.updateMany({
@@ -545,7 +577,7 @@ const cancelUnpaidAppointments = async () => {
       createdAt: {
         lte: thirtyMinAgo,
       },
-      paymentStatus: PaymentStatus.UNPAID,
+      paymentStatus: PaymentStatus.PENDING,
       status: AppointmentStatus.SCHEDULED,
     },
   });
@@ -563,6 +595,17 @@ const cancelUnpaidAppointments = async () => {
       },
       data: {
         status: AppointmentStatus.CANCELED,
+        paymentStatus: PaymentStatus.CANCELLED,
+      },
+    });
+
+    await tx.payment.updateMany({
+      where: {
+        appointmentId: { in: idsToCancel },
+        status: PaymentStatus.PENDING,
+      },
+      data: {
+        status: PaymentStatus.CANCELLED,
       },
     });
 

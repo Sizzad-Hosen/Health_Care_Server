@@ -43,7 +43,11 @@ const getAdminMetaData = async () => {
         prisma.payment.count(),
         prisma.payment.aggregate({
             _sum: { amount: true },
-            where: { status: PaymentStatus.PAID },
+            where: {
+                status: {
+                    in: [PaymentStatus.PAID, PaymentStatus.APPROVED, PaymentStatus.COMPLETED],
+                },
+            },
         }),
         prisma.payment.groupBy({
             by: ['status'],
@@ -121,7 +125,9 @@ const getDoctorMetaData = async (user: IAuthUser) => {
             appointment: {
                 doctorId: doctorData.id
             },
-            status: PaymentStatus.PAID
+            status: {
+                in: [PaymentStatus.PAID, PaymentStatus.APPROVED, PaymentStatus.COMPLETED],
+            }
         }
     });
 
