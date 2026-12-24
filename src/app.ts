@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import cookieParser from 'cookie-parser';
 import router from "./app/routes";
+import config from "./app/config";
 
 import { notFoundHandler } from "./app/middlewares/notFound";
 import globalErrorHandler from "./app/middlewares/globalErrorHandler";
@@ -27,6 +28,9 @@ app.get("/health", (req, res) => {
     message: "ok",
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),
+    ...(config.configWarnings.length > 0
+      ? { configWarnings: config.configWarnings }
+      : {}),
   });
 });
 

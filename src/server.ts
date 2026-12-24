@@ -70,7 +70,11 @@ async function main() {
     });
 };
 
-main().catch((error) => {
-    console.error(error);
-    void prisma.$disconnect().finally(() => process.exit(1));
-});
+if (!process.env.VERCEL) {
+    main().catch((error) => {
+        console.error(error);
+        void prisma.$disconnect().finally(() => process.exit(1));
+    });
+}
+
+export default app;

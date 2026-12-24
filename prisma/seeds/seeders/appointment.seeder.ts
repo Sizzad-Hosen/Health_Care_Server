@@ -5,7 +5,7 @@ import {
     PaymentStatus,
     Schedule,
 } from "@prisma/client";
-import { v4 as uuidv4 } from "uuid";
+import { randomUUID } from "crypto";
 import prisma from "../../../src/shared/prisma";
 import { APPOINTMENT_PLANS } from "../data/appointments.data";
 
@@ -128,7 +128,7 @@ export async function seedAppointmentsPrescriptionsAndReviews(
                     patientId: patient.id,
                     doctorId: doctor.id,
                     scheduleId: chosenSlot.id,
-                    videoCallingId: uuidv4(),
+                    videoCallingId: randomUUID(),
                     status: plan.status,
                     paymentStatus: PaymentStatus.PAID,
                 },

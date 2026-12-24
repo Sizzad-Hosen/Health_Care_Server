@@ -4,8 +4,8 @@ import {
   Prisma,
   UserRole,
 } from "@prisma/client";
+import { randomUUID } from "crypto";
 import httpStatus from "http-status";
-import { v4 as uuidv4 } from "uuid";
 import { paginationHelper } from "../../../helpars/paginationHelpers";
 import prisma from "../../../shared/prisma";
 import ApiError from "../../errors/ApiError";
@@ -99,7 +99,7 @@ const createAppointment = async (
     );
   }
 
-  const videoCallingId = uuidv4();
+  const videoCallingId = randomUUID();
   const transactionId = generateTransactionId();
 
   const { appointmentData, paymentData } = await prisma.$transaction(async (tx) => {

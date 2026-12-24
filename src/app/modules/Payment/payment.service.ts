@@ -4,8 +4,8 @@ import {
   Prisma,
   UserRole,
 } from "@prisma/client";
+import { randomUUID } from "crypto";
 import httpStatus from "http-status";
-import { v4 as uuidv4 } from "uuid";
 import { paginationHelper } from "../../../helpars/paginationHelpers";
 import prisma from "../../../shared/prisma";
 import ApiError from "../../errors/ApiError";
@@ -23,7 +23,7 @@ const isSettledPayment = (status: PaymentStatus): boolean =>
   SETTLED_PAYMENT_STATUSES.includes(status);
 
 export const generateTransactionId = (): string => {
-  const shortId = uuidv4().replace(/-/g, "").slice(0, 8).toUpperCase();
+  const shortId = randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
   return `PH-HC-${Date.now()}-${shortId}`;
 };
 
